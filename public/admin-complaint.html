@@ -1,0 +1,401 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>Manage Complaint — CivicPulse Admin</title>
+    <link rel="stylesheet" href="css/style.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+    <style>
+        #cMap {
+            height: 200px;
+            border-radius: var(--radius);
+            border: 1px solid var(--border);
+        }
+
+        .reporter-chip {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 100px;
+            padding: 4px 12px;
+            font-size: .82rem;
+        }
+    </style>
+</head>
+
+<body>
+    <nav class="navbar">
+        <div class="navbar-inner">
+            <div style="display:flex;align-items:center;gap:12px">
+                <a href="/admin-dashboard.html" class="btn btn-ghost btn-sm"><i class="fa-solid fa-arrow-left"></i>
+                    Dashboard</a>
+                <span style="color:var(--text-muted)">/</span>
+                <span style="color:var(--text-secondary);font-size:.88rem" id="navTitle">Complaint</span>
+            </div>
+            <button class="btn btn-outline btn-sm" onclick="clearAuth();location.href='/admin-login.html'">Sign
+                Out</button>
+        </div>
+    </nav>
+
+    <div class="container" style="max-width:1000px;padding:24px 20px">
+        <div id="loading" style="text-align:center;padding:60px;color:var(--text-muted)">
+            <i class="fa-solid fa-spinner fa-spin fa-2x"></i>
+        </div>
+
+        <div id="content" class="hidden">
+            <div class="sidebar-layout" style="align-items:flex-start">
+
+                <!-- Left: Complaint Details -->
+                <div>
+                    <div class="card mb-16">
+                        <div id="cMetaBadges" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px"></div>
+                        <h2 id="cTitle" class="mb-8"></h2>
+                        <p id="cDesc" style="color:var(--text-secondary);white-space:pre-wrap;font-size:.92rem"></p>
+                    </div>
+
+                    <!-- Photos -->
+                    <div class="card mb-16" id="photoCard" style="display:none">
+                        <h4 class="mb-8"><i class="fa-solid fa-images" style="color:var(--indigo)"></i> Photos</h4>
+                        <div id="cPhotos" style="display:flex;gap:8px;flex-wrap:wrap"></div>
+                    </div>
+
+                    <!-- Map -->
+                    <div class="card mb-16">
+                        <h4 class="mb-8"><i class="fa-solid fa-location-dot" style="color:var(--rose)"></i> Location
+                        </h4>
+                        <div id="cMap"></div>
+                    </div>
+
+                    <!-- Reporters -->
+                    <div class="card mb-16">
+                        <h4 class="mb-8"><i class="fa-solid fa-users" style="color:var(--indigo)"></i> Reporters (<span
+                                id="reporterCount">0</span>)</h4>
+                        <div id="reportersList" style="display:flex;flex-wrap:wrap;gap:8px"></div>
+                    </div>
+
+                    <!-- Audit -->
+                    <div class="card">
+                        <h4 class="mb-12"><i class="fa-solid fa-timeline" style="color:var(--indigo)"></i> Audit Trail
+                        </h4>
+                        <div class="timeline" id="auditTrail"></div>
+                    </div>
+                </div>
+
+                <!-- Right: Admin Actions -->
+                <div>
+                    <!-- Info -->
+                    <div class="card mb-16">
+                        <h4 class="mb-12">Complaint Info</h4>
+                        <div style="display:flex;flex-direction:column;gap:8px;font-size:.88rem">
+                            <div style="display:flex;justify-content:space-between">
+                                <span style="color:var(--text-muted)">Department</span>
+                                <span id="infoDept" style="font-weight:600;color:var(--text-primary)"></span>
+                            </div>
+                            <div style="display:flex;justify-content:space-between">
+                                <span style="color:var(--text-muted)">Status</span>
+                                <span id="infoStatus"></span>
+                            </div>
+                            <div style="display:flex;justify-content:space-between">
+                                <span style="color:var(--text-muted)">Priority</span>
+                                <span id="infoPriority"></span>
+                            </div>
+                            <div style="display:flex;justify-content:space-between">
+                                <span style="color:var(--text-muted)">Upvotes</span>
+                                <span id="infoUpvotes" style="font-weight:600;color:var(--text-primary)"></span>
+                            </div>
+                            <div style="display:flex;justify-content:space-between">
+                                <span style="color:var(--text-muted)">Reported</span>
+                                <span id="infoDate" style="font-weight:600;color:var(--text-primary)"></span>
+                            </div>
+                            <div style="display:flex;justify-content:space-between">
+                                <span style="color:var(--text-muted)">Duplicates merged</span>
+                                <span id="infoDupes" style="font-weight:600;color:var(--text-primary)"></span>
+                            </div>
+                            <div style="display:flex;justify-content:space-between">
+                                <span style="color:var(--text-muted)">AI Suggested Priority</span>
+                                <span id="infoSuggest"></span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Update Status -->
+                    <div class="card mb-16">
+                        <h4 class="mb-12"><i class="fa-solid fa-arrows-rotate" style="color:var(--amber)"></i> Update
+                            Status</h4>
+                        <div class="form-group">
+                            <label class="form-label">New Status</label>
+                            <select class="form-control" id="newStatus">
+                                <option value="">Keep current</option>
+                                <option value="confirmed">Confirmed</option>
+                                <option value="in_progress">In Progress</option>
+                                <option value="fixed_by_admin">Mark as Fixed</option>
+                                <option value="rejected">Reject</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">Priority Override</label>
+                            <select class="form-control" id="newPriority">
+                                <option value="">Keep current</option>
+                                <option value="low">Low</option>
+                                <option value="medium">Medium</option>
+                                <option value="high">High</option>
+                                <option value="critical">Critical</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">Internal Note</label>
+                            <textarea class="form-control" id="statusNote" rows="2"
+                                placeholder="Add an internal note…"></textarea>
+                        </div>
+                        <button class="btn btn-primary btn-block" onclick="doUpdateStatus()">
+                            <i class="fa-solid fa-check"></i> Apply Changes
+                        </button>
+                    </div>
+
+                    <!-- Assign Officer -->
+                    <div class="card mb-16">
+                        <h4 class="mb-12"><i class="fa-solid fa-user-tie" style="color:var(--violet)"></i> Assign
+                            Officer</h4>
+                        <div id="assignedOfficerInfo"
+                            style="display:none;margin-bottom:10px;padding:8px 10px;background:rgba(139,92,246,.08);border:1px solid rgba(139,92,246,.25);border-radius:var(--radius-sm);font-size:.82rem;color:var(--text-secondary)">
+                            <i class="fa-solid fa-user-check" style="color:var(--violet)"></i>
+                            Currently assigned: <strong id="assignedOfficerName"></strong>
+                        </div>
+                        <div class="form-group mb-8">
+                            <label class="form-label">Select Officer</label>
+                            <select class="form-control" id="officerAdminId">
+                                <option value="">Loading officers…</option>
+                            </select>
+                        </div>
+                        <button class="btn btn-outline btn-block btn-sm" onclick="doAssign()">
+                            <i class="fa-solid fa-user-plus"></i> Assign
+                        </button>
+                    </div>
+
+                    <!-- Comments -->
+                    <div class="card">
+                        <h4 class="mb-12"><i class="fa-solid fa-comments" style="color:var(--indigo)"></i> Comments
+                            (<span id="commentCount">0</span>)</h4>
+                        <div id="cComments"
+                            style="display:flex;flex-direction:column;gap:8px;max-height:240px;overflow-y:auto"></div>
+                        <div style="margin-top:12px;display:flex;gap:8px">
+                            <textarea class="form-control" id="adminComment" rows="2" placeholder="Add admin note…"
+                                style="flex:1;font-size:.85rem"></textarea>
+                            <button class="btn btn-primary btn-sm" onclick="postAdminComment()"><i
+                                    class="fa-solid fa-paper-plane"></i></button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="js/api.js"></script>
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script>
+        requireAdminAuth();
+        const id = new URLSearchParams(location.search).get('id');
+        if (!id) location.href = '/admin-dashboard.html';
+
+        let complaintCache = null;
+
+        async function load() {
+            try {
+                const { complaint, suggestedPriority } = await api.getComplaint(id);
+                complaintCache = complaint;
+                document.getElementById('loading').classList.add('hidden');
+                document.getElementById('content').classList.remove('hidden');
+                document.title = `[Admin] ${complaint.title} — CivicPulse`;
+                document.getElementById('navTitle').textContent = complaint.title.slice(0, 40) + '…';
+
+                document.getElementById('cTitle').textContent = complaint.title;
+                document.getElementById('cDesc').textContent = complaint.description;
+
+                const meta = document.getElementById('cMetaBadges');
+                meta.innerHTML = statusBadge(complaint.status) + priorityBadge(complaint.priority);
+                if (complaint.duplicateCount > 0)
+                    meta.innerHTML += `<span class="badge badge-merged"><i class="fa-solid fa-code-merge"></i> ${complaint.duplicateCount} merged</span>`;
+
+                document.getElementById('infoDept').textContent = complaint.departmentId?.name || '—';
+                document.getElementById('infoStatus').innerHTML = statusBadge(complaint.status);
+                document.getElementById('infoPriority').innerHTML = priorityBadge(complaint.priority);
+                document.getElementById('infoUpvotes').textContent = complaint.upvotes;
+                document.getElementById('infoDate').textContent = new Date(complaint.createdAt).toLocaleDateString('en-IN');
+                document.getElementById('infoDupes').textContent = complaint.duplicateCount || 0;
+                document.getElementById('infoSuggest').innerHTML = priorityBadge(suggestedPriority || complaint.priority);
+
+                // Photos
+                if (complaint.photos?.length) {
+                    document.getElementById('photoCard').style.display = 'block';
+                    complaint.photos.forEach(p => {
+                        const img = document.createElement('img');
+                        img.src = p.url; img.style.cssText = 'width:80px;height:60px;object-fit:cover;border-radius:6px;cursor:pointer';
+                        img.onclick = () => window.open(p.url, '_blank');
+                        document.getElementById('cPhotos').appendChild(img);
+                    });
+                }
+
+                // Map
+                if (complaint.location?.coordinates) {
+                    const [lon, lat] = complaint.location.coordinates;
+                    const map = L.map('cMap').setView([lat, lon], 16);
+                    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '©OpenStreetMap' }).addTo(map);
+                    L.marker([lat, lon]).addTo(map);
+                }
+
+                // Reporters
+                document.getElementById('reporterCount').textContent = complaint.reporters?.length || 0;
+                const rList = document.getElementById('reportersList');
+                (complaint.reporters || []).forEach(r => {
+                    const chip = document.createElement('span');
+                    chip.className = 'reporter-chip';
+                    const name = r.user ? `${r.user.firstName} ${r.user.lastName?.[0] || ''}.` : (r.isAnonymous ? 'Anonymous' : 'User');
+                    chip.innerHTML = `<i class="fa-solid fa-${r.isAnonymous ? 'eye-slash' : 'user'}" style="color:var(--text-muted);font-size:.7rem"></i> ${name}`;
+                    rList.appendChild(chip);
+                });
+
+                // Load officers for assignment dropdown
+                const deptId = complaint.departmentId?._id || complaint.departmentId;
+                if (deptId) {
+                    try {
+                        const { officers } = await api.getDeptOfficers(deptId);
+                        const sel = document.getElementById('officerAdminId');
+                        if (!officers || officers.length === 0) {
+                            sel.innerHTML = '<option value="">No officers in this department</option>';
+                        } else {
+                            sel.innerHTML = '<option value="">-- Select an officer --</option>' +
+                                officers.map(o => {
+                                    const u = o.userId || {};
+                                    const name = `${u.firstName || ''} ${u.lastName || ''}`.trim() || o.email || o._id;
+                                    const desig = o.designation ? ` (${o.designation})` : '';
+                                    return `<option value="${o._id}">${name}${desig}</option>`;
+                                }).join('');
+                        }
+                    } catch {
+                        document.getElementById('officerAdminId').innerHTML = '<option value="">Could not load officers</option>';
+                    }
+                } else {
+                    document.getElementById('officerAdminId').innerHTML = '<option value="">No department assigned</option>';
+                }
+
+                // Show currently assigned officer
+                if (complaint.assignedTo) {
+                    const ao = complaint.assignedTo;
+                    const u = ao.userId || {};
+                    const name = `${u.firstName || ''} ${u.lastName || ''}`.trim() || ao.email || 'Officer';
+                    document.getElementById('assignedOfficerName').textContent = name;
+                    document.getElementById('assignedOfficerInfo').style.display = 'block';
+                    // Pre-select in dropdown if present
+                    const sel = document.getElementById('officerAdminId');
+                    if (ao._id) sel.value = ao._id;
+                }
+
+                // Comments
+                document.getElementById('commentCount').textContent = complaint.comments?.length || 0;
+                renderComments(complaint.comments || []);
+
+                // Audit
+                const audit = document.getElementById('auditTrail');
+                (complaint.audit || []).forEach(a => {
+                    const div = document.createElement('div');
+                    div.className = 'timeline-item';
+                    div.innerHTML = `<div class="timeline-time">${new Date(a.timestamp).toLocaleString('en-IN')}</div>
+          <div class="timeline-text">${a.action.replaceAll('_', ' ')}${a.details?.note ? ` — ${a.details.note}` : ''}</div>`;
+                    audit.appendChild(div);
+                });
+
+            } catch (e) { toast(e.message, 'error'); }
+        }
+
+        function renderComments(comments) {
+            const el = document.getElementById('cComments');
+            el.innerHTML = '';
+            comments.forEach(c => {
+                const d = document.createElement('div');
+                d.style.cssText = 'padding:8px;background:var(--bg-card);border-radius:var(--radius-sm);font-size:.85rem';
+                d.innerHTML = `<span style="color:var(--text-muted);font-size:.75rem">${new Date(c.createdAt).toLocaleDateString('en-IN')}</span><br>${c.text}`;
+                el.appendChild(d);
+            });
+        }
+
+        async function doUpdateStatus() {
+            const status = document.getElementById('newStatus').value;
+            const priority = document.getElementById('newPriority').value;
+            const note = document.getElementById('statusNote').value.trim();
+            if (!status && !priority) { toast('Select at least a new status or priority', 'error'); return; }
+            try {
+                await api.updateStatus(id, { status: status || undefined, priority: priority || undefined, note: note || undefined });
+                toast('Complaint updated!', 'success');
+                setTimeout(() => load(), 800);
+            } catch (e) { toast(e.message, 'error'); }
+        }
+
+        async function doAssign() {
+            const sel = document.getElementById('officerAdminId');
+            const officerAdminId = sel.value.trim();
+            const officerName = sel.options[sel.selectedIndex]?.text || 'Officer';
+            if (!officerAdminId) { toast('Please select an officer from the dropdown', 'error'); return; }
+
+            const btn = document.querySelector('[onclick="doAssign()"]');
+            btn.disabled = true;
+            btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Assigning…';
+
+            try {
+                await api.assignOfficer(officerAdminId, id);
+
+                // ── Success banner ─────────────────────────────────────────────
+                const now = new Date().toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' });
+                let banner = document.getElementById('assignSuccessBanner');
+                if (!banner) {
+                    banner = document.createElement('div');
+                    banner.id = 'assignSuccessBanner';
+                    banner.style.cssText = 'margin-top:12px;padding:12px 14px;background:rgba(16,185,129,.12);border:1px solid rgba(16,185,129,.35);border-radius:var(--radius);font-size:.85rem;display:flex;align-items:center;gap:10px;animation:fadeIn .4s ease';
+                    document.querySelector('[onclick="doAssign()"]').after(banner);
+                }
+                banner.innerHTML = `
+                    <i class="fa-solid fa-circle-check" style="color:var(--emerald);font-size:1.3rem;flex-shrink:0"></i>
+                    <div>
+                        <div style="font-weight:700;color:var(--emerald)">Successfully Assigned!</div>
+                        <div style="color:var(--text-secondary);font-size:.78rem">
+                            <strong>${officerName}</strong> has been assigned to this complaint on ${now}
+                        </div>
+                    </div>`;
+
+                btn.disabled = false;
+                btn.innerHTML = '<i class="fa-solid fa-check"></i> Assigned ✓';
+                btn.style.cssText = 'background:rgba(16,185,129,.15);border-color:var(--emerald);color:var(--emerald)';
+
+                // Update the "currently assigned" chip too
+                document.getElementById('assignedOfficerName').textContent = officerName;
+                document.getElementById('assignedOfficerInfo').style.display = 'block';
+
+                toast('Officer assigned! ✅', 'success');
+            } catch (e) {
+                toast(e.message, 'error');
+                btn.disabled = false;
+                btn.innerHTML = '<i class="fa-solid fa-user-plus"></i> Assign';
+                btn.style.cssText = '';
+            }
+        }
+
+        async function postAdminComment() {
+            const text = document.getElementById('adminComment').value.trim();
+            if (!text) return;
+            try {
+                await api.comment(id, text);
+                document.getElementById('adminComment').value = '';
+                toast('Note added', 'success');
+                setTimeout(() => load(), 600);
+            } catch (e) { toast(e.message, 'error'); }
+        }
+
+        load();
+    </script>
+</body>
+
+</html>

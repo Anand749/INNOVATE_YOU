@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>Complaint — CivicPulse</title>
+    <link rel="stylesheet" href="css/style.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+    <style>
+        #detailMap {
+            height: 220px;
+            border-radius: var(--radius-lg);
+            border: 1px solid var(--border);
+        }
+
+        .photo-gallery {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        .photo-gallery img {
+            width: 120px;
+            height: 90px;
+            object-fit: cover;
+            border-radius: var(--radius-sm);
+            cursor: pointer;
+            transition: transform .2s;
+        }
+
+        .photo-gallery img:hover {
+            transform: scale(1.05);
+        }
+
+        .comment-item {
+            display: flex;
+            gap: 10px;
+            padding: 12px 0;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .comment-avatar {
+            width: 34px;
+            height: 34px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, var(--indigo), var(--violet));
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: .8rem;
+            font-weight: 700;
+            color: #fff;
+            flex-shrink: 0;
+        }
+
+        .lightbox {
+            position: fixed;
+            inset: 0;
+            background: rgba(0, 0, 0, .9);
+            z-index: 9999;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+        }
+
+        .lightbox img {
+            max-width: 90vw;
+            max-height: 90vh;
+            border-radius: var(--radius-lg);
+        }
+    </style>
+</head>
+
+<body>
+    <div id="navbarMount"></div>
+
+    <div class="main-content">
+        <div class="container" style="max-width:820px">
+
+            <div id="loadingState" class="text-center" style="padding:60px">
+                <div class="skeleton" style="height:32px;width:60%;margin:0 auto 16px"></div>
+                <div class="skeleton" style="height:16px;width:80%;margin:0 auto"></div>
+            </div>
+
+            <div id="complaintContent" class="hidden">
+                <!-- Header -->
+                <div style="display:flex;gap:12px;align-items:flex-start;flex-wrap:wrap;margin-bottom:20px">
+                    <a href="/index.html" class="btn btn-ghost btn-sm"><i class="fa-solid fa-arrow-left"></i></a>
+                    <div style="flex:1">
+                        <div id="metaBadges" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px"></div>
+                        <h1 id="ctitle" style="font-size:1.6rem"></h1>
+                    </div>
+                    <div style="display:flex;gap:8px">
+                        <button class="upvote-btn" id="upvoteBtn" onclick="doUpvote()">
+                            <i class="fa-solid fa-heart"></i>
+                            <span id="upvoteCount">0</span>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="sidebar-layout" style="gap:20px">
+                    <!-- Left: main details -->
+                    <div>
+                        <!-- Photos -->
+                        <div id="photoSection" class="card mb-16 hidden">
+                            <h4 class="mb-8"><i class="fa-solid fa-images" style="color:var(--indigo)"></i> Photos</h4>
+                            <div class="photo-gallery" id="photoGallery"></div>
+                        </div>
+
+                        <!-- Description -->
+                        <div class="card mb-16">
+                            <h4 class="mb-8"><i class="fa-solid fa-align-left" style="color:var(--indigo)"></i>
+                                Description</h4>
+                            <p id="cdesc" style="color:var(--text-secondary);white-space:pre-wrap"></p>
+                        </div>
+
+                        <!-- Map -->
+                        <div class="card mb-16">
+                            <h4 class="mb-8"><i class="fa-solid fa-location-dot" style="color:var(--rose)"></i> Location
+                            </h4>
+                            <div id="detailMap"></div>
+                        </div>
+
+                        <!-- Validate button (citizen) -->
+                        <div id="validateSection" class="hidden mb-16">
+                            <div class="alert alert-success mb-8">
+                                <i class="fa-solid fa-circle-check"></i>
+                                The admin has marked this issue as fixed. Can you confirm?
+                            </div>
+                            <button class="btn btn-success btn-block" onclick="validateFix()">
+                                <i class="fa-solid fa-thumbs-up"></i> Yes, it's fixed! (earn +10 pts)
+                            </button>
+                        </div>
+
+                        <!-- Comments -->
+                        <div class="card">
+                            <h4 class="mb-16"><i class="fa-solid fa-comments" style="color:var(--indigo)"></i> Comments
+                            </h4>
+                            <div id="commentsList"></div>
+                            <div id="emptyComments" class="text-center"
+                                style="padding:20px;color:var(--text-muted);font-size:.88rem">No comments yet. Be the
+                                first!</div>
+                            <div id="commentForm" style="margin-top:16px;display:flex;gap:10px;align-items:flex-end">
+                                <textarea class="form-control" id="commentText" rows="2" placeholder="Add a comment…"
+                                    style="flex:1"></textarea>
+                                <button class="btn btn-primary" onclick="postComment()"><i
+                                        class="fa-solid fa-paper-plane"></i></button>
+                            </div>
+                            <div id="loginPrompt" class="text-center hidden"
+                                style="padding:16px;color:var(--text-muted);font-size:.88rem">
+                                <a href="/login.html">Sign in</a> to comment
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Right: sidebar -->
+                    <div>
+                        <!-- Info card -->
+                        <div class="card mb-16">
+                            <h4 class="mb-12">Complaint Info</h4>
+                            <div style="display:flex;flex-direction:column;gap:10px;font-size:.88rem">
+                                <div style="display:flex;justify-content:space-between">
+                                    <span style="color:var(--text-muted)">Department</span>
+                                    <span id="sDept" style="font-weight:600;color:var(--text-primary)"></span>
+                                </div>
+                                <div style="display:flex;justify-content:space-between">
+                                    <span style="color:var(--text-muted)">Priority</span>
+                                    <span id="sPrio"></span>
+                                </div>
+                                <div style="display:flex;justify-content:space-between">
+                                    <span style="color:var(--text-muted)">Reporters</span>
+                                    <span id="sReporters" style="font-weight:600;color:var(--text-primary)"></span>
+                                </div>
+                                <div style="display:flex;justify-content:space-between">
+                                    <span style="color:var(--text-muted)">Upvotes</span>
+                                    <span id="sUpvotes" style="font-weight:600;color:var(--text-primary)"></span>
+                                </div>
+                                <div style="display:flex;justify-content:space-between">
+                                    <span style="color:var(--text-muted)">Reported</span>
+                                    <span id="sDate" style="font-weight:600;color:var(--text-primary)"></span>
+                                </div>
+                                <div style="display:flex;justify-content:space-between">
+                                    <span style="color:var(--text-muted)">Assigned To</span>
+                                    <span id="sAssignee" style="font-weight:600;color:var(--text-primary)">—</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Suggested priority -->
+                        <div class="card mb-16" id="suggestedPrioCard" style="display:none">
+                            <h4 class="mb-8" style="font-size:.9rem"><i class="fa-solid fa-brain"
+                                    style="color:var(--violet)"></i> AI Suggestion</h4>
+                            <p style="font-size:.82rem;color:var(--text-muted)">Suggested priority based on upvotes &
+                                age:</p>
+                            <div id="suggestedPrio" class="mt-8"></div>
+                        </div>
+
+                        <!-- Audit Trail -->
+                        <div class="card" id="auditCard" style="display:none">
+                            <h4 class="mb-12"><i class="fa-solid fa-timeline" style="color:var(--indigo)"></i> Timeline
+                            </h4>
+                            <div class="timeline" id="auditTimeline"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="js/api.js"></script>
+    <script src="js/navbar.js"></script>
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script>
+        document.getElementById('navbarMount').innerHTML = renderNavbar();
+        const id = new URLSearchParams(location.search).get('id');
+        const user = getUser();
+        if (!id) location.href = '/index.html';
+
+        if (!isLoggedIn()) {
+            document.getElementById('commentForm').classList.add('hidden');
+            document.getElementById('loginPrompt').classList.remove('hidden');
+        }
+
+        let complaintData = null;
+
+        async function loadComplaint() {
+            try {
+                const { complaint, suggestedPriority } = await api.getComplaint(id);
+                complaintData = complaint;
+                document.getElementById('loadingState').classList.add('hidden');
+                document.getElementById('complaintContent').classList.remove('hidden');
+
+                document.title = `${complaint.title} — CivicPulse`;
+                document.getElementById('ctitle').textContent = complaint.title;
+                document.getElementById('cdesc').textContent = complaint.description;
+
+                const metaDiv = document.getElementById('metaBadges');
+                metaDiv.innerHTML = statusBadge(complaint.status) + priorityBadge(complaint.priority);
+                if (complaint.duplicateCount > 0) {
+                    metaDiv.innerHTML += `<span class="badge badge-merged"><i class="fa-solid fa-code-merge"></i> ${complaint.duplicateCount} merged</span>`;
+                }
+
+                document.getElementById('sDept').textContent = complaint.departmentId?.name || '—';
+                document.getElementById('sPrio').innerHTML = priorityBadge(complaint.priority);
+                document.getElementById('sReporters').textContent = complaint.reporters?.length || 1;
+                document.getElementById('sUpvotes').textContent = complaint.upvotes;
+                document.getElementById('sDate').textContent = relativeTime(complaint.createdAt);
+                document.getElementById('sAssignee').textContent = complaint.adminAssigneeId?.designation || '—';
+                document.getElementById('upvoteCount').textContent = complaint.upvotes;
+
+                // Upvote state
+                if (user && complaint.upvoters?.some(vid => vid === user._id || vid?._id === user._id)) {
+                    document.getElementById('upvoteBtn').classList.add('voted');
+                }
+
+                // Photos
+                if (complaint.photos?.length) {
+                    document.getElementById('photoSection').classList.remove('hidden');
+                    const gallery = document.getElementById('photoGallery');
+                    complaint.photos.forEach(p => {
+                        const img = document.createElement('img');
+                        img.src = p.url; img.loading = 'lazy';
+                        img.onclick = () => openLightbox(p.url);
+                        gallery.appendChild(img);
+                    });
+                }
+
+                // Map
+                if (complaint.location?.coordinates) {
+                    const [lon, lat] = complaint.location.coordinates;
+                    const map = L.map('detailMap').setView([lat, lon], 16);
+                    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '©OpenStreetMap' }).addTo(map);
+                    L.marker([lat, lon]).addTo(map).bindPopup(complaint.title).openPopup();
+                }
+
+                // Validate section
+                if (complaint.status === 'fixed_by_admin' && user &&
+                    complaint.reporters?.some(r => r.userId && (r.userId === user._id || r.userId?._id === user._id))) {
+                    document.getElementById('validateSection').classList.remove('hidden');
+                }
+
+                // Comments
+                renderComments(complaint.comments || []);
+
+                // Audit
+                if (complaint.audit?.length) {
+                    document.getElementById('auditCard').style.display = 'block';
+                    const timeline = document.getElementById('auditTimeline');
+                    complaint.audit.forEach(a => {
+                        const div = document.createElement('div');
+                        div.className = 'timeline-item';
+                        div.innerHTML = `<div class="timeline-time">${new Date(a.timestamp).toLocaleString()}</div>
+            <div class="timeline-text">${a.action.replaceAll('_', ' ')}</div>`;
+                        timeline.appendChild(div);
+                    });
+                }
+
+                // Suggested priority
+                if (suggestedPriority) {
+                    document.getElementById('suggestedPrioCard').style.display = 'block';
+                    document.getElementById('suggestedPrio').innerHTML = priorityBadge(suggestedPriority);
+                }
+            } catch (e) {
+                toast(e.message, 'error');
+            }
+        }
+
+        function renderComments(comments) {
+            const list = document.getElementById('commentsList');
+            const empty = document.getElementById('emptyComments');
+            list.innerHTML = '';
+            if (!comments.length) { empty.style.display = 'block'; return; }
+            empty.style.display = 'none';
+            comments.forEach(c => {
+                const initials = c.userId?.firstName?.[0] || '?';
+                const name = c.userId?.firstName ? `${c.userId.firstName} ${c.userId.lastName?.[0] || ''}.` : 'User';
+                const div = document.createElement('div');
+                div.className = 'comment-item';
+                div.innerHTML = `
+        <div class="comment-avatar">${initials}</div>
+        <div style="flex:1">
+          <div style="display:flex;justify-content:space-between;margin-bottom:4px">
+            <span style="font-weight:600;font-size:.88rem;color:var(--text-primary)">${name}</span>
+            <span style="font-size:.78rem;color:var(--text-muted)">${relativeTime(c.createdAt)}</span>
+          </div>
+          <p style="font-size:.9rem;color:var(--text-secondary);margin:0">${c.text}</p>
+        </div>`;
+                list.appendChild(div);
+            });
+        }
+
+        async function postComment() {
+            const text = document.getElementById('commentText').value.trim();
+            if (!text) return;
+            try {
+                await api.comment(id, text);
+                document.getElementById('commentText').value = '';
+                toast('Comment added!', 'success');
+                loadComplaint();
+            } catch (e) { toast(e.message, 'error'); }
+        }
+
+        async function doUpvote() {
+            if (!isLoggedIn()) { window.location.href = '/login.html'; return; }
+            try {
+                const { upvotes, voted } = await api.upvote(id);
+                document.getElementById('upvoteCount').textContent = upvotes;
+                document.getElementById('sUpvotes').textContent = upvotes;
+                document.getElementById('upvoteBtn').classList.toggle('voted', voted);
+            } catch (e) { toast(e.message, 'error'); }
+        }
+
+        async function validateFix() {
+            try {
+                await api.validateFix(id);
+                toast('✅ Validated! +10 points awarded.', 'success');
+                setTimeout(() => loadComplaint(), 1000);
+            } catch (e) { toast(e.message, 'error'); }
+        }
+
+        function openLightbox(url) {
+            const lb = document.createElement('div');
+            lb.className = 'lightbox';
+            lb.onclick = () => lb.remove();
+            lb.innerHTML = `<img src="${url}">`;
+            document.body.appendChild(lb);
+        }
+
+        loadComplaint();
+    </script>
+</body>
+
+</html>

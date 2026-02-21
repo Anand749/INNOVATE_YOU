@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Login — CivicPulse</title>
+  <meta name="description" content="Sign in to CivicPulse to report and track civic issues in your municipality">
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+</head>
+<body>
+<div class="auth-page">
+  <div class="auth-card">
+    <div class="auth-logo">
+      <div style="font-size:2.5rem;margin-bottom:8px">🏛️</div>
+      <h1>Civic<span style="color:var(--indigo-light)">Pulse</span></h1>
+      <p>Sign in to report and track civic issues</p>
+    </div>
+
+    <form id="loginForm">
+      <div class="form-group">
+        <label class="form-label" for="email">Email Address</label>
+        <input class="form-control" type="email" id="email" placeholder="you@example.com" required autocomplete="email">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="password">Password</label>
+        <div style="position:relative">
+          <input class="form-control" type="password" id="password" placeholder="••••••••" required autocomplete="current-password" style="padding-right:44px">
+          <button type="button" onclick="togglePass()" style="position:absolute;right:12px;top:50%;transform:translateY(-50%);background:none;border:none;color:var(--text-muted);cursor:pointer" id="passToggle">
+            <i class="fa-solid fa-eye"></i>
+          </button>
+        </div>
+      </div>
+
+      <div id="loginError" class="hidden"></div>
+
+      <button class="btn btn-primary btn-block btn-lg mt-16" type="submit" id="loginBtn">
+        <i class="fa-solid fa-right-to-bracket"></i> Sign In
+      </button>
+    </form>
+
+    <div class="auth-divider"><span>or continue as admin</span></div>
+    <a href="/admin-login.html" class="btn btn-outline btn-block" style="justify-content:center">
+      <i class="fa-solid fa-shield-halved"></i> Admin Login
+    </a>
+
+    <div class="auth-footer">
+      Don't have an account? <a href="/register.html">Create one →</a>
+    </div>
+    <div class="auth-footer mt-8">
+      <a href="/index.html"><i class="fa-solid fa-arrow-left"></i> Back to Feed</a>
+    </div>
+  </div>
+</div>
+
+<script src="js/api.js"></script>
+<script>
+  // Redirect if already logged in
+  if (isLoggedIn()) window.location.href = '/index.html';
+
+  function togglePass() {
+    const inp = document.getElementById('password');
+    const icon = document.querySelector('#passToggle i');
+    inp.type = inp.type === 'password' ? 'text' : 'password';
+    icon.className = inp.type === 'password' ? 'fa-solid fa-eye' : 'fa-solid fa-eye-slash';
+  }
+
+  document.getElementById('loginForm').addEventListener('submit', async e => {
+    e.preventDefault();
+    const btn = document.getElementById('loginBtn');
+    const errEl = document.getElementById('loginError');
+    errEl.className = 'hidden';
+    btn.classList.add('btn-loading');
+    btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Signing in…';
+
+    try {
+      const data = await api.login({
+        email: document.getElementById('email').value,
+        password: document.getElementById('password').value
+      });
+      setAuthData(data);
+
+      // Tag admin role for navbar rendering
+      if (data.user) {
+        const me = data.user;
+        // Check if they have an admin record by fetching /admins/me/complaints briefly
+        // We'll let the main pages handle this; for now redirect based on role
+        if (me.role === 'super-admin') {
+          window.location.href = '/admin-dashboard.html';
+        } else {
+          // Try to detect admin
+          try {
+            await api.adminComplaints({ limit: 1 });
+            window.location.href = '/admin-dashboard.html';
+          } catch {
+            window.location.href = '/index.html';
+          }
+        }
+      }
+    } catch (err) {
+      errEl.textContent = err.message || 'Login failed';
+      errEl.className = 'alert alert-error mt-8';
+      btn.classList.remove('btn-loading');
+      btn.innerHTML = '<i class="fa-solid fa-right-to-bracket"></i> Sign In';
+    }
+  });
+</script>
+</body>
+</html>

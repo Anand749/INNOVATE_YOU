@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>Report an Issue — CivicPulse</title>
+    <meta name="description" content="Report a civic issue in your area — add photos, location and description">
+    <link rel="stylesheet" href="css/style.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+    <style>
+        #reportMap {
+            height: 280px;
+            border-radius: var(--radius-lg);
+            border: 1px solid var(--border);
+        }
+
+        .photo-thumb {
+            width: 80px;
+            height: 80px;
+            object-fit: cover;
+            border-radius: var(--radius-sm);
+            cursor: pointer;
+        }
+
+        .photo-thumb-wrap {
+            position: relative;
+        }
+
+        .photo-thumb-wrap .remove-photo {
+            position: absolute;
+            top: -6px;
+            right: -6px;
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background: var(--rose);
+            color: #fff;
+            font-size: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            border: none;
+        }
+    </style>
+</head>
+
+<body>
+    <div id="navbarMount"></div>
+
+    <div class="main-content">
+        <div class="container" style="max-width:700px">
+            <div class="mb-24">
+                <h1>Report an Issue</h1>
+                <p>Help us fix it faster — add a photo, location and description</p>
+            </div>
+
+            <form id="complaintForm">
+                <!-- Department -->
+                <div class="card mb-16">
+                    <div class="card-header">
+                        <h3 class="card-title"><i class="fa-solid fa-building" style="color:var(--indigo)"></i> Category
+                        </h3>
+                    </div>
+                    <div class="form-group mb-8">
+                        <label class="form-label">Department *</label>
+                        <select class="form-control" id="departmentId" required>
+                            <option value="">Select department…</option>
+                        </select>
+                    </div>
+                    <div class="form-group mb-0">
+                        <label class="form-label">Issue Title *</label>
+                        <input class="form-control" id="title" type="text"
+                            placeholder="e.g. Streetlight not working on MG Road" required maxlength="200">
+                    </div>
+                </div>
+
+                <!-- Description -->
+                <div class="card mb-16">
+                    <div class="card-header">
+                        <h3 class="card-title"><i class="fa-solid fa-pen-to-square" style="color:var(--indigo)"></i>
+                            Description</h3>
+                    </div>
+                    <textarea class="form-control" id="description" rows="4" placeholder="Describe the issue in detail…"
+                        required maxlength="2000"></textarea>
+                    <div style="font-size:.78rem;color:var(--text-muted);margin-top:4px;text-align:right">
+                        <span id="descCount">0</span>/2000
+                    </div>
+                </div>
+
+                <!-- Photos -->
+                <div class="card mb-16">
+                    <div class="card-header">
+                        <h3 class="card-title"><i class="fa-solid fa-camera" style="color:var(--indigo)"></i> Photos
+                        </h3>
+                    </div>
+                    <div class="upload-area" id="uploadArea" onclick="document.getElementById('photoInput').click()">
+                        <div class="upload-icon">📷</div>
+                        <p style="color:var(--text-secondary);margin-bottom:4px">Click to upload or drag photos here</p>
+                        <p style="font-size:.8rem;color:var(--text-muted)">JPEG, PNG up to 10 MB each. Max 5 photos.</p>
+                        <input type="file" id="photoInput" accept="image/*" multiple style="display:none"
+                            capture="environment">
+                    </div>
+                    <div class="upload-preview mt-16" id="photoPreview"></div>
+                    <div id="uploadStatus" class="mt-8" style="font-size:.85rem;color:var(--text-muted)"></div>
+                </div>
+
+                <!-- Location -->
+                <div class="card mb-16">
+                    <div class="card-header" style="display:flex;justify-content:space-between;align-items:center">
+                        <h3 class="card-title"><i class="fa-solid fa-location-dot" style="color:var(--rose)"></i>
+                            Location *</h3>
+                        <span id="geoStatus" style="font-size:.82rem;color:var(--text-muted)">
+                            <i class="fa-solid fa-spinner fa-spin"></i> Detecting…
+                        </span>
+                    </div>
+                    <div id="reportMap" class="mb-16"></div>
+                    <div class="grid-2" style="gap:12px">
+                        <div class="form-group mb-0">
+                            <label class="form-label">Latitude</label>
+                            <input class="form-control" id="lat" type="number" step="any" placeholder="Fetching…"
+                                required readonly
+                                style="background:var(--surface-dark,#1a1a2e);cursor:not-allowed;opacity:.8">
+                        </div>
+                        <div class="form-group mb-0">
+                            <label class="form-label">Longitude</label>
+                            <input class="form-control" id="lon" type="number" step="any" placeholder="Fetching…"
+                                required readonly
+                                style="background:var(--surface-dark,#1a1a2e);cursor:not-allowed;opacity:.8">
+                        </div>
+                    </div>
+                    <p style="font-size:.78rem;color:var(--text-muted);margin-top:8px">
+                        <i class="fa-solid fa-lock"></i> Location is automatically detected via GPS — it cannot be
+                        changed manually.
+                    </p>
+                </div>
+
+                <!-- Anonymous Toggle -->
+                <div class="card mb-24">
+                    <div class="toggle-group">
+                        <label class="toggle">
+                            <input type="checkbox" id="anonymous">
+                            <span class="toggle-slider"></span>
+                        </label>
+                        <div>
+                            <div style="font-weight:600;color:var(--text-primary)">Submit Anonymously</div>
+                            <div style="font-size:.82rem;color:var(--text-muted)">Your name won't appear publicly
+                                (admins can still see it)</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="submitError" class="hidden mb-16"></div>
+                <button class="btn btn-primary btn-block btn-lg" type="submit" id="submitBtn">
+                    <i class="fa-solid fa-paper-plane"></i> Submit Report
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <script src="js/api.js"></script>
+    <script src="js/navbar.js"></script>
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script>
+        requireAuth();
+        document.getElementById('navbarMount').innerHTML = renderNavbar();
+
+        // Set anonymous default from user prefs
+        const user = getUser();
+        if (user?.preferAnonymousDefault) document.getElementById('anonymous').checked = true;
+
+        // Load departments
+        api.getDepartments().then(({ departments }) => {
+            const sel = document.getElementById('departmentId');
+            departments.forEach(d => {
+                const opt = document.createElement('option');
+                opt.value = d._id;
+                opt.textContent = d.name;
+                sel.appendChild(opt);
+            });
+        });
+
+        // Map — view-only, no click-to-set
+        const map = L.map('reportMap', { dragging: false, scrollWheelZoom: false, doubleClickZoom: false, boxZoom: false, keyboard: false }).setView([18.5204, 73.8567], 13);
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '©OpenStreetMap' }).addTo(map);
+        let marker = null;
+
+        function setCoords(lat, lng) {
+            document.getElementById('lat').value = lat.toFixed(6);
+            document.getElementById('lon').value = lng.toFixed(6);
+            if (marker) marker.setLatLng([lat, lng]);
+            else marker = L.marker([lat, lng]).addTo(map);
+            map.setView([lat, lng], 16);
+        }
+
+        // Auto-fetch GPS on load — citizen cannot change location manually
+        function getGPS() {
+            const status = document.getElementById('geoStatus');
+            status.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Detecting…';
+            if (!navigator.geolocation) {
+                status.innerHTML = '<i class="fa-solid fa-triangle-exclamation" style="color:var(--rose)"></i> GPS not supported';
+                toast('GPS is not supported on this device.', 'error');
+                return;
+            }
+            navigator.geolocation.getCurrentPosition(
+                pos => {
+                    setCoords(pos.coords.latitude, pos.coords.longitude);
+                    status.innerHTML = '<i class="fa-solid fa-circle-check" style="color:var(--emerald)"></i> Location detected';
+                },
+                () => {
+                    status.innerHTML = '<i class="fa-solid fa-triangle-exclamation" style="color:var(--rose)"></i> GPS failed — please allow location access';
+                    toast('Location access denied. Please enable GPS/location permission and reload.', 'error');
+                },
+                { enableHighAccuracy: true, timeout: 15000 }
+            );
+        }
+
+        // Trigger GPS automatically when page loads
+        getGPS();
+
+        // Photo upload → Cloudinary via server
+        const uploadedPhotos = []; // [{url, storageKey}]
+        const desc = document.getElementById('description');
+        desc.addEventListener('input', () => document.getElementById('descCount').textContent = desc.value.length);
+
+        document.getElementById('photoInput').addEventListener('change', async e => {
+            const files = Array.from(e.target.files).slice(0, 5 - uploadedPhotos.length);
+            if (!files.length) return;
+            const status = document.getElementById('uploadStatus');
+            status.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> Uploading ${files.length} photo(s)…`;
+
+            for (const file of files) {
+                try {
+                    const formData = new FormData();
+                    formData.append('photo', file);
+
+                    const res = await fetch('/api/upload/file', {
+                        method: 'POST',
+                        headers: { 'Authorization': `Bearer ${localStorage.getItem('cp_token')}` },
+                        body: formData   // NO Content-Type header — let browser set multipart boundary
+                    });
+
+                    if (!res.ok) {
+                        const err = await res.json().catch(() => ({}));
+                        throw new Error(err.message || `Upload failed (${res.status})`);
+                    }
+
+                    const result = await res.json();
+                    uploadedPhotos.push({ url: result.url, storageKey: result.storageKey });
+                    addPhotoThumb(result.url, result.storageKey);
+
+                } catch (err) {
+                    console.error('Upload error:', err);
+                    toast('❌ Photo upload failed: ' + err.message, 'error');
+                }
+            }
+            status.textContent = uploadedPhotos.length > 0
+                ? `✅ ${uploadedPhotos.length} photo(s) uploaded`
+                : '';
+            e.target.value = ''; // reset input so same file can be re-selected
+        });
+
+        // Drag & drop
+        const uploadArea = document.getElementById('uploadArea');
+        uploadArea.addEventListener('dragover', e => { e.preventDefault(); uploadArea.classList.add('drag-over'); });
+        uploadArea.addEventListener('dragleave', () => uploadArea.classList.remove('drag-over'));
+        uploadArea.addEventListener('drop', e => {
+            e.preventDefault();
+            uploadArea.classList.remove('drag-over');
+            document.getElementById('photoInput').files = e.dataTransfer.files;
+            document.getElementById('photoInput').dispatchEvent(new Event('change'));
+        });
+
+        function addPhotoThumb(url, storageKey) {
+            const wrap = document.createElement('div');
+            wrap.className = 'photo-thumb-wrap';
+            wrap.dataset.key = storageKey;
+            wrap.innerHTML = `
+      <img src="${url}" class="photo-thumb">
+      <button type="button" class="remove-photo" onclick="removePhoto('${storageKey}')">✕</button>`;
+            document.getElementById('photoPreview').appendChild(wrap);
+        }
+
+        function removePhoto(storageKey) {
+            const idx = uploadedPhotos.findIndex(p => p.storageKey === storageKey);
+            if (idx !== -1) uploadedPhotos.splice(idx, 1);
+            document.querySelector(`[data-key="${storageKey}"]`)?.remove();
+        }
+
+        // Submit
+        document.getElementById('complaintForm').addEventListener('submit', async e => {
+            e.preventDefault();
+            const btn = document.getElementById('submitBtn');
+            const errEl = document.getElementById('submitError');
+            errEl.className = 'hidden';
+            btn.classList.add('btn-loading');
+            btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Submitting…';
+
+            try {
+                const result = await api.createComplaint({
+                    title: document.getElementById('title').value,
+                    description: document.getElementById('description').value,
+                    departmentId: document.getElementById('departmentId').value,
+                    location: {
+                        lat: parseFloat(document.getElementById('lat').value),
+                        lon: parseFloat(document.getElementById('lon').value)
+                    },
+                    photos: uploadedPhotos,
+                    anonymous: document.getElementById('anonymous').checked
+                });
+
+                if (result.merged) {
+                    toast('Your report was merged with a nearby complaint! 🔀', 'info');
+                } else {
+                    toast('Complaint submitted! +5 points 🎉', 'success');
+                }
+                setTimeout(() => window.location.href = `/complaint-detail.html?id=${result.complaintId}`, 1200);
+            } catch (err) {
+                errEl.textContent = err.message;
+                errEl.className = 'alert alert-error';
+                btn.classList.remove('btn-loading');
+                btn.innerHTML = '<i class="fa-solid fa-paper-plane"></i> Submit Report';
+            }
+        });
+    </script>
+</body>
+
+</html>

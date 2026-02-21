@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>Emergency Contacts — CivicPulse</title>
+    <link rel="stylesheet" href="css/style.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+</head>
+
+<body>
+    <div id="navbarMount"></div>
+
+    <div class="main-content">
+        <div class="container" style="max-width:900px">
+            <div class="mb-32 text-center">
+                <h1>🚨 Emergency Contacts</h1>
+                <p>Important helpline numbers for Pune Municipal Corporation and State Emergency Services</p>
+            </div>
+
+            <div class="alert alert-error mb-24">
+                <i class="fa-solid fa-triangle-exclamation fa-lg"></i>
+                <strong>For life-threatening emergencies, call 112 immediately.</strong>
+            </div>
+
+            <!-- National Helplines -->
+            <h2 class="mb-16">🇮🇳 National Helplines</h2>
+            <div class="grid-3 mb-32">
+                <a href="tel:112" class="card" style="text-align:center;border-color:rgba(244,63,94,.3)">
+                    <div style="font-size:2.5rem;margin-bottom:8px">🚨</div>
+                    <h3 style="color:var(--rose)">112</h3>
+                    <p>National Emergency</p>
+                </a>
+                <a href="tel:100" class="card" style="text-align:center">
+                    <div style="font-size:2.5rem;margin-bottom:8px">👮</div>
+                    <h3 style="color:var(--indigo-light)">100</h3>
+                    <p>Police</p>
+                </a>
+                <a href="tel:101" class="card" style="text-align:center;border-color:rgba(245,158,11,.3)">
+                    <div style="font-size:2.5rem;margin-bottom:8px">🚒</div>
+                    <h3 style="color:var(--amber)">101</h3>
+                    <p>Fire Brigade</p>
+                </a>
+                <a href="tel:102" class="card" style="text-align:center;border-color:rgba(16,185,129,.3)">
+                    <div style="font-size:2.5rem;margin-bottom:8px">🚑</div>
+                    <h3 style="color:var(--emerald)">102</h3>
+                    <p>Ambulance</p>
+                </a>
+                <a href="tel:1078" class="card" style="text-align:center">
+                    <div style="font-size:2.5rem;margin-bottom:8px">💊</div>
+                    <h3 style="color:var(--sky)">1078</h3>
+                    <p>Poison Control</p>
+                </a>
+                <a href="tel:1800111363" class="card" style="text-align:center">
+                    <div style="font-size:2.5rem;margin-bottom:8px">👩</div>
+                    <h3 style="color:var(--violet)">1091</h3>
+                    <p>Women Helpline</p>
+                </a>
+            </div>
+
+            <!-- PMC Specific -->
+            <h2 class="mb-16">🏛️ Pune Municipal Corporation (PMC)</h2>
+            <div class="table-wrapper mb-32">
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>Department</th>
+                            <th>Contact / Helpline</th>
+                            <th>Hours</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td><i class="fa-solid fa-tint" style="color:var(--sky)"></i> Water Supply</td>
+                            <td><a href="tel:020-25506800">020-25506800</a></td>
+                            <td>24/7</td>
+                        </tr>
+                        <tr>
+                            <td><i class="fa-solid fa-bolt" style="color:var(--amber)"></i> MSEDCL (Electricity)</td>
+                            <td><a href="tel:19122">19122</a></td>
+                            <td>24/7</td>
+                        </tr>
+                        <tr>
+                            <td><i class="fa-solid fa-trash" style="color:var(--emerald)"></i> Garbage & Sanitation</td>
+                            <td><a href="tel:1800-233-0550">1800-233-0550</a></td>
+                            <td>8AM–8PM</td>
+                        </tr>
+                        <tr>
+                            <td><i class="fa-solid fa-road" style="color:var(--text-secondary)"></i> Roads</td>
+                            <td><a href="tel:020-25501515">020-25501515</a></td>
+                            <td>Mon–Sat 9AM–6PM</td>
+                        </tr>
+                        <tr>
+                            <td><i class="fa-solid fa-exclamation-triangle" style="color:var(--rose)"></i> Disaster
+                                Management</td>
+                            <td><a href="tel:0212-2553555">0212-2553555</a></td>
+                            <td>24/7</td>
+                        </tr>
+                        <tr>
+                            <td><i class="fa-solid fa-lightbulb" style="color:var(--amber)"></i> Street Lights</td>
+                            <td><a href="tel:020-25500502">020-25500502</a></td>
+                            <td>Mon–Fri 9AM–5PM</td>
+                        </tr>
+                        <tr>
+                            <td><i class="fa-solid fa-water" style="color:var(--sky)"></i> Drainage / Sewage</td>
+                            <td><a href="tel:020-25501414">020-25501414</a></td>
+                            <td>24/7</td>
+                        </tr>
+                        <tr>
+                            <td>PMC Control Room</td>
+                            <td><a href="tel:020-25501100">020-25501100</a></td>
+                            <td>24/7</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- Quick report -->
+            <div class="card"
+                style="text-align:center;background:linear-gradient(135deg,rgba(99,102,241,.1),rgba(139,92,246,.05))">
+                <h3 class="mb-8">Not an emergency?</h3>
+                <p style="max-width:400px;margin:0 auto 20px">Report civic issues through CivicPulse and track
+                    resolution in real time.</p>
+                <a href="/raise-complaint.html" class="btn btn-primary"><i class="fa-solid fa-plus"></i> Report an
+                    Issue</a>
+            </div>
+        </div>
+    </div>
+
+    <script src="js/api.js"></script>
+    <script src="js/navbar.js"></script>
+    <script> document.getElementById('navbarMount').innerHTML = renderNavbar('emergency'); </script>
+</body>
+
+</html>

@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>Leaderboard — CivicPulse</title>
+    <link rel="stylesheet" href="css/style.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+</head>
+
+<body>
+    <div id="navbarMount"></div>
+
+    <div class="main-content">
+        <div class="container" style="max-width:720px">
+            <div class="mb-24" style="text-align:center">
+                <h1>🏆 Leaderboard</h1>
+                <p>Top civic champions by area — earn points by reporting and validating issues</p>
+            </div>
+
+            <!-- Scope & Filters -->
+            <div class="filter-bar mb-24" style="justify-content:center">
+                <select id="scope" onchange="reload()" style="flex:0 1 160px">
+                    <option value="taluka">By Taluka</option>
+                    <option value="district" selected>By District</option>
+                    <option value="state">By State</option>
+                </select>
+                <input type="text" id="areaId" placeholder="Area name (optional)" style="flex:1" onchange="reload()">
+                <select id="lLimit" onchange="reload()" style="flex:0 1 120px">
+                    <option value="10">Top 10</option>
+                    <option value="25" selected>Top 25</option>
+                    <option value="50">Top 50</option>
+                </select>
+            </div>
+
+            <!-- Points legend -->
+            <div class="card mb-24" style="display:grid;grid-template-columns:repeat(3,1fr);gap:16px;text-align:center">
+                <div>
+                    <div style="font-size:1.4rem;font-weight:800;color:var(--indigo)">+5</div>
+                    <div style="font-size:.78rem;color:var(--text-muted)">Report filed</div>
+                </div>
+                <div>
+                    <div style="font-size:1.4rem;font-weight:800;color:var(--emerald)">+10</div>
+                    <div style="font-size:.78rem;color:var(--text-muted)">Issue resolved</div>
+                </div>
+                <div>
+                    <div style="font-size:1.4rem;font-weight:800;color:var(--amber)">+1</div>
+                    <div style="font-size:.78rem;color:var(--text-muted)">Upvote received</div>
+                </div>
+            </div>
+
+            <div id="leaderboardList" style="display:flex;flex-direction:column;gap:10px"></div>
+            <div id="emptyLb" class="empty-state hidden">
+                <div class="empty-icon">🏅</div>
+                <h3>No data yet</h3>
+                <p>Be the first to earn points in your area!</p>
+            </div>
+        </div>
+    </div>
+
+    <script src="js/api.js"></script>
+    <script src="js/navbar.js"></script>
+    <script>
+        document.getElementById('navbarMount').innerHTML = renderNavbar('leaderboard');
+
+        async function reload() {
+            const scope = document.getElementById('scope').value;
+            const areaId = document.getElementById('areaId').value.trim();
+            const limit = document.getElementById('lLimit').value;
+            try {
+                const q = { scope, limit };
+                if (areaId) q.areaId = areaId;
+                const { leaderboard } = await api.leaderboard(q);
+                render(leaderboard);
+            } catch (e) { toast(e.message, 'error'); }
+        }
+
+        function render(items) {
+            const list = document.getElementById('leaderboardList');
+            list.innerHTML = '';
+            document.getElementById('emptyLb').className = !items.length ? 'empty-state' : 'empty-state hidden';
+            const medals = ['🥇', '🥈', '🥉'];
+            items.forEach(u => {
+                const divEl = document.createElement('div');
+                divEl.className = 'leaderboard-item';
+                const initials = ((u.firstName?.[0] || '') + (u.lastName?.[0] || '')).toUpperCase();
+                const location = [u.city, u.district].filter(Boolean).join(', ');
+                const isMe = getUser()?._id === u._id?.toString();
+                divEl.innerHTML = `
+        <div class="leaderboard-rank rank-${u.rank}">${medals[u.rank - 1] || '#' + u.rank}</div>
+        <div class="leaderboard-avatar" style="${isMe ? 'border:2px solid var(--indigo)' : ''}">${initials}</div>
+        <div class="leaderboard-info">
+          <div class="leaderboard-name">${u.firstName} ${u.lastName} ${isMe ? '<span class="badge badge-confirmed">You</span>' : ''}</div>
+          <div class="leaderboard-area">${location || '—'}</div>
+        </div>
+        <div class="leaderboard-points">${u.points || 0}</div>`;
+                list.appendChild(divEl);
+            });
+        }
+
+        reload();
+    </script>
+</body>
+
+</html>

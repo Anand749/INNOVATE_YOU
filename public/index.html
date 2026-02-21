@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>CivicPulse — Civic Issue Feed</title>
+    <meta name="description"
+        content="Browse and track civic issues reported near you. Vote, comment, and see real-time resolution status.">
+    <link rel="stylesheet" href="css/style.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+    <style>
+        .view-toggle {
+            display: flex;
+            gap: 4px;
+            background: var(--bg-card);
+            padding: 4px;
+            border-radius: var(--radius);
+            border: 1px solid var(--border);
+        }
+
+        .view-toggle button {
+            background: none;
+            border: none;
+            padding: 8px 14px;
+            border-radius: var(--radius-sm);
+            color: var(--text-muted);
+            cursor: pointer;
+            font-size: .88rem;
+            transition: all .2s;
+        }
+
+        .view-toggle button.active {
+            background: var(--indigo);
+            color: #fff;
+        }
+
+        #mapView {
+            height: 520px;
+            border-radius: var(--radius-lg);
+            border: 1px solid var(--border);
+            display: none;
+        }
+
+        .hero-banner {
+            background: linear-gradient(135deg, rgba(99, 102, 241, .15), rgba(139, 92, 246, .1));
+            border: 1px solid var(--border-accent);
+            border-radius: var(--radius-xl);
+            padding: 40px;
+            margin-bottom: 32px;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .hero-banner::after {
+            content: '🏛️';
+            position: absolute;
+            right: 40px;
+            top: 50%;
+            transform: translateY(-50%);
+            font-size: 5rem;
+            opacity: .1;
+        }
+    </style>
+</head>
+
+<body>
+    <div id="navbarMount"></div>
+
+    <div class="main-content">
+        <div class="container">
+
+            <!-- Hero -->
+            <div class="hero-banner">
+                <p style="color:var(--indigo-light);font-weight:600;font-size:.9rem;margin-bottom:8px">
+                    <i class="fa-solid fa-map-location-dot"></i> YOUR MUNICIPALITY
+                </p>
+                <h1 style="margin-bottom:12px">Civic Issues Near You</h1>
+                <p style="max-width:500px;margin-bottom:24px">Browse open issues, upvote the ones that matter, and see
+                    live resolution status across your area.</p>
+                <a href="/raise-complaint.html" class="btn btn-primary btn-lg" id="reportBtn">
+                    <i class="fa-solid fa-plus"></i> Report an Issue
+                </a>
+            </div>
+
+            <!-- Stats + Controls -->
+            <div
+                style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:16px;margin-bottom:20px">
+                <div style="display:flex;gap:24px">
+                    <div><span id="totalCount"
+                            style="font-size:1.4rem;font-weight:800;color:var(--text-primary)">—</span>
+                        <span style="font-size:.85rem;color:var(--text-muted);margin-left:6px">complaints</span>
+                    </div>
+                </div>
+                <div class="view-toggle">
+                    <button class="active" id="listViewBtn" onclick="switchView('list')"><i
+                            class="fa-solid fa-list"></i> List</button>
+                    <button id="mapViewBtn" onclick="switchView('map')"><i class="fa-solid fa-map"></i> Map</button>
+                </div>
+            </div>
+
+            <!-- Filters -->
+            <div class="filter-bar">
+                <select id="fDept" onchange="reload()" style="flex:1;min-width:160px">
+                    <option value="">All Departments</option>
+                </select>
+                <select id="fStatus" onchange="reload()">
+                    <option value="">All Status</option>
+                    <option value="open">Open</option>
+                    <option value="in_progress">In Progress</option>
+                    <option value="fixed_by_admin">Fixed</option>
+                    <option value="validated_by_citizen">Validated</option>
+                </select>
+                <select id="fSort" onchange="reload()">
+                    <option value="date">Latest First</option>
+                    <option value="upvotes">Most Upvoted</option>
+                </select>
+                <input type="number" id="fRadius" placeholder="Radius (m)" style="width:130px" onchange="reload()">
+                <button class="btn btn-outline btn-sm" onclick="useMyLocation()">
+                    <i class="fa-solid fa-location-crosshairs"></i> Near Me
+                </button>
+            </div>
+
+            <!-- List View -->
+            <div id="listView">
+                <div class="complaints-grid" id="complaintsGrid"></div>
+                <div id="emptyState" class="empty-state hidden">
+                    <div class="empty-icon">🔍</div>
+                    <h3>No complaints found</h3>
+                    <p>Try adjusting filters or be the first to report an issue</p>
+                    <a href="/raise-complaint.html" class="btn btn-primary mt-16">Report the first issue</a>
+                </div>
+                <div id="loadMore" class="text-center mt-24 hidden">
+                    <button class="btn btn-outline" onclick="loadMore()">Load more</button>
+                </div>
+            </div>
+
+            <!-- Map View -->
+            <div id="mapView"></div>
+
+        </div>
+    </div>
+
+    <a href="/raise-complaint.html" class="fab" title="Report Issue" id="fabReport">+</a>
+
+    <script src="js/api.js"></script>
+    <script src="js/navbar.js"></script>
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script>
+        document.getElementById('navbarMount').innerHTML = renderNavbar('feed');
+        if (!isLoggedIn()) {
+            document.getElementById('reportBtn').href = '/login.html';
+            document.getElementById('fabReport').href = '/login.html';
+        }
+
+        let page = 1, allLoaded = false, userLat = null, userLon = null;
+        let leafletMap = null, markers = [];
+
+        // Load departments for filter
+        api.getDepartments().then(({ departments }) => {
+            const sel = document.getElementById('fDept');
+            departments.forEach(d => {
+                const o = document.createElement('option');
+                o.value = d._id; o.textContent = d.name; sel.appendChild(o);
+            });
+        });
+
+        function buildQuery(pg = 1) {
+            const q = {
+                sort: document.getElementById('fSort').value,
+                page: pg, limit: 12
+            };
+            const dept = document.getElementById('fDept').value;
+            const status = document.getElementById('fStatus').value;
+            const radius = document.getElementById('fRadius').value;
+            if (dept) q.departmentId = dept;
+            if (status) q.status = status;
+            if (userLat && userLon) { q.lat = userLat; q.lon = userLon; q.radius = radius || 5000; }
+            return q;
+        }
+
+        function reload() { page = 1; allLoaded = false; document.getElementById('complaintsGrid').innerHTML = ''; load(); }
+
+        async function load() {
+            try {
+                const { complaints, total, pages } = await api.getComplaints(buildQuery(page));
+                document.getElementById('totalCount').textContent = total;
+                renderCards(complaints, page === 1);
+                allLoaded = page >= pages;
+                document.getElementById('loadMore').className = allLoaded ? 'hidden' : 'text-center mt-24';
+                document.getElementById('emptyState').className = total === 0 ? 'empty-state' : 'empty-state hidden';
+                if (leafletMap) addMapMarkers(complaints);
+            } catch (e) { toast(e.message, 'error'); }
+        }
+
+        function loadMore() { page++; load(); }
+
+        function renderCards(items, replace = false) {
+            const grid = document.getElementById('complaintsGrid');
+            if (replace) grid.innerHTML = '';
+            if (!items.length) return;
+            items.forEach(c => {
+                const card = document.createElement('a');
+                card.href = `/complaint-detail.html?id=${c._id}`;
+                card.className = 'complaint-card';
+                card.style.display = 'block';
+                const dept = c.departmentId || {};
+                const photo = c.photos?.[0]?.url;
+                card.innerHTML = `
+        ${photo ? `<img src="${photo}" class="complaint-card-photo" loading="lazy">` : ''}
+        <div class="complaint-card-meta">
+          ${statusBadge(c.status)}
+          ${priorityBadge(c.priority)}
+          <span class="badge" style="background:rgba(255,255,255,.06);color:var(--text-muted)">
+            <i class="fa-solid ${dept.iconClass || 'fa-building'}" style="font-size:.65rem"></i>
+            ${dept.name || ''}
+          </span>
+        </div>
+        <div class="complaint-card-title">${c.title}</div>
+        <div class="complaint-card-desc">${c.description}</div>
+        <div class="complaint-card-footer">
+          <span><i class="fa-solid fa-heart" style="color:var(--rose)"></i> ${c.upvotes}</span>
+          <span><i class="fa-solid fa-comment" style="color:var(--indigo-light)"></i> ${c.comments?.length || 0}</span>
+          <span><i class="fa-solid fa-users" style="color:var(--violet)"></i> ${c.reporters?.length || 1}</span>
+          <span style="margin-left:auto"><i class="fa-regular fa-clock"></i> ${relativeTime(c.createdAt)}</span>
+        </div>`;
+                grid.appendChild(card);
+            });
+        }
+
+        // Map view
+        function switchView(view) {
+            const isMap = view === 'map';
+            document.getElementById('listView').style.display = isMap ? 'none' : '';
+            document.getElementById('mapView').style.display = isMap ? 'block' : 'none';
+            document.getElementById('listViewBtn').className = isMap ? '' : 'active';
+            document.getElementById('mapViewBtn').className = isMap ? 'active' : '';
+
+            if (isMap && !leafletMap) {
+                leafletMap = L.map('mapView').setView([18.5204, 73.8567], 12);
+                L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '©OpenStreetMap' }).addTo(leafletMap);
+                reload();
+            }
+        }
+
+        function addMapMarkers(complaints) {
+            markers.forEach(m => m.remove());
+            markers = [];
+            complaints.forEach(c => {
+                if (!c.location?.coordinates) return;
+                const [lon, lat] = c.location.coordinates;
+                const m = L.marker([lat, lon]).addTo(leafletMap);
+                m.bindPopup(`<strong>${c.title}</strong><br>${statusBadge(c.status)}<br><a href="/complaint-detail.html?id=${c._id}">View →</a>`);
+                markers.push(m);
+            });
+        }
+
+        function useMyLocation() {
+            navigator.geolocation.getCurrentPosition(pos => {
+                userLat = pos.coords.latitude;
+                userLon = pos.coords.longitude;
+                toast('Location set! Filtering nearby issues.', 'success');
+                reload();
+            }, () => toast('Could not get location', 'error'));
+        }
+
+        load();
+    </script>
+</body>
+
+</html>

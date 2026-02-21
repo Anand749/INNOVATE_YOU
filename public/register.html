@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>Register — CivicPulse</title>
+    <meta name="description" content="Create a CivicPulse account to report civic issues in your area">
+    <link rel="stylesheet" href="css/style.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+    <style>
+        .photo-upload-box {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 12px;
+            padding: 20px;
+            border: 2px dashed var(--border);
+            border-radius: 12px;
+            cursor: pointer;
+            transition: border-color .2s, background .2s;
+            background: var(--bg-secondary);
+            position: relative;
+        }
+
+        .photo-upload-box:hover {
+            border-color: var(--indigo-light);
+            background: rgba(99, 102, 241, .06);
+        }
+
+        .photo-preview {
+            width: 100px;
+            height: 100px;
+            border-radius: 50%;
+            object-fit: cover;
+            border: 3px solid var(--indigo-light);
+            display: none;
+        }
+
+        .photo-placeholder {
+            width: 80px;
+            height: 80px;
+            border-radius: 50%;
+            background: var(--bg-tertiary);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 2rem;
+            color: var(--text-muted);
+        }
+
+        .photo-upload-label {
+            font-size: .85rem;
+            color: var(--text-muted);
+            text-align: center;
+        }
+
+        .photo-status {
+            font-size: .8rem;
+            font-weight: 600;
+        }
+
+        #photoUploadInput {
+            display: none
+        }
+    </style>
+</head>
+
+<body>
+    <div class="auth-page" style="padding:40px 20px">
+        <div class="auth-card" style="max-width:560px">
+            <div class="auth-logo">
+                <div style="font-size:2rem;margin-bottom:6px">🏛️</div>
+                <h1 style="font-size:1.6rem">Join Civic<span style="color:var(--indigo-light)">Pulse</span></h1>
+                <p>Help improve your municipality — report issues, earn points</p>
+            </div>
+
+            <form id="regForm">
+                <!-- ── Profile Photo ───────────────────────────────────────── -->
+                <div class="form-group">
+                    <label class="form-label">Profile / Passport Photo</label>
+                    <div class="photo-upload-box" id="photoBox" title="Click to upload your photo">
+                        <div class="photo-placeholder" id="photoPlaceholder">
+                            <i class="fa-solid fa-user"></i>
+                        </div>
+                        <img id="photoPreview" class="photo-preview" alt="Profile photo preview">
+                        <div class="photo-upload-label">
+                            <i class="fa-solid fa-camera"></i>
+                            Click to upload profile / passport photo<br>
+                            <span style="font-size:.75rem;opacity:.6">(Optional · JPG, PNG · max 5 MB)</span>
+                        </div>
+                        <div id="photoStatus" class="photo-status"></div>
+                        <input type="file" id="photoUploadInput" accept="image/*">
+                    </div>
+                </div>
+                <!-- hidden field to hold uploaded URL -->
+                <input type="hidden" id="photoUrl" value="">
+
+                <div class="divider" style="margin:16px 0"></div>
+
+                <div class="grid-2" style="gap:12px">
+                    <div class="form-group mb-8">
+                        <label class="form-label">First Name *</label>
+                        <input class="form-control" id="firstName" type="text" placeholder="Ananya" required>
+                    </div>
+                    <div class="form-group mb-8">
+                        <label class="form-label">Last Name *</label>
+                        <input class="form-control" id="lastName" type="text" placeholder="Kulkarni" required>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Email *</label>
+                    <input class="form-control" id="email" type="email" placeholder="ananya@example.com" required
+                        autocomplete="email">
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Mobile *</label>
+                    <div style="display:flex;align-items:center;gap:0">
+                        <span
+                            style="display:inline-flex;align-items:center;padding:0 12px;height:44px;background:var(--bg-tertiary);border:1px solid var(--border);border-right:none;border-radius:var(--radius) 0 0 var(--radius);color:var(--text-secondary);font-weight:600;font-size:.93rem;white-space:nowrap;user-select:none">🇮🇳
+                            +91</span>
+                        <input class="form-control" id="mobile" type="tel" placeholder="9876543210" required
+                            maxlength="10" pattern="[0-9]{10}" inputmode="numeric"
+                            style="border-radius:0 var(--radius) var(--radius) 0;flex:1">
+                    </div>
+                    <div style="font-size:.75rem;color:var(--text-muted);margin-top:4px"><i
+                            class="fa-solid fa-circle-info"></i> 10-digit Indian mobile number</div>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Password *</label>
+                    <input class="form-control" id="password" type="password" placeholder="Min 6 characters" required>
+                </div>
+
+                <div class="divider" style="margin:16px 0"></div>
+
+                <div class="form-group">
+                    <label class="form-label">Address Line 1</label>
+                    <input class="form-control" id="addressLine1" type="text" placeholder="12, MG Road">
+                </div>
+                <div class="grid-2" style="gap:12px">
+                    <div class="form-group mb-8">
+                        <label class="form-label">City</label>
+                        <input class="form-control" id="city" type="text" placeholder="Pune">
+                    </div>
+                    <div class="form-group mb-8">
+                        <label class="form-label">Taluka</label>
+                        <input class="form-control" id="taluka" type="text" placeholder="Haveli">
+                    </div>
+                </div>
+                <div class="grid-2" style="gap:12px">
+                    <div class="form-group mb-8">
+                        <label class="form-label">District</label>
+                        <input class="form-control" id="district" type="text" placeholder="Pune">
+                    </div>
+                    <div class="form-group mb-8">
+                        <label class="form-label">State</label>
+                        <input class="form-control" id="state" type="text" placeholder="Maharashtra">
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Gender</label>
+                    <select class="form-control" id="gender">
+                        <option value="">Prefer not to say</option>
+                        <option value="male">Male</option>
+                        <option value="female">Female</option>
+                        <option value="other">Other</option>
+                    </select>
+                </div>
+
+                <div class="divider" style="margin:16px 0"></div>
+
+                <div class="toggle-group mb-16">
+                    <label class="toggle">
+                        <input type="checkbox" id="preferAnonymous">
+                        <span class="toggle-slider"></span>
+                    </label>
+                    <div>
+                        <div style="font-size:.9rem;font-weight:600;color:var(--text-primary)">Default Anonymous Reports
+                        </div>
+                        <div style="font-size:.8rem;color:var(--text-muted)">Your name will be hidden from public view
+                            on your complaints</div>
+                    </div>
+                </div>
+
+                <div id="regError" class="hidden" style="margin-bottom:12px"></div>
+                <button class="btn btn-primary btn-block btn-lg" type="submit" id="regBtn">
+                    <i class="fa-solid fa-user-plus"></i> Create Account
+                </button>
+            </form>
+
+            <div class="auth-footer mt-16">
+                Already have an account? <a href="/login.html">Sign in →</a>
+            </div>
+        </div>
+    </div>
+
+    <script src="js/api.js"></script>
+    <script>
+        if (isLoggedIn()) window.location.href = '/index.html';
+
+        // ── Mobile: numeric only, 10 digits ────────────────────────────────────
+        document.getElementById('mobile').addEventListener('input', function () {
+            this.value = this.value.replace(/[^0-9]/g, '').slice(0, 10);
+        });
+
+        const photoBox = document.getElementById('photoBox');
+        const photoInput = document.getElementById('photoUploadInput');
+        const photoPreview = document.getElementById('photoPreview');
+        const photoPlaceholder = document.getElementById('photoPlaceholder');
+        const photoStatus = document.getElementById('photoStatus');
+
+        photoBox.addEventListener('click', () => photoInput.click());
+        photoBox.addEventListener('dragover', e => { e.preventDefault(); photoBox.style.borderColor = 'var(--indigo-light)'; });
+        photoBox.addEventListener('dragleave', () => photoBox.style.borderColor = '');
+        photoBox.addEventListener('drop', e => { e.preventDefault(); photoBox.style.borderColor = ''; if (e.dataTransfer.files[0]) handlePhotoFile(e.dataTransfer.files[0]); });
+
+        photoInput.addEventListener('change', e => { if (e.target.files[0]) handlePhotoFile(e.target.files[0]); });
+
+        async function handlePhotoFile(file) {
+            if (!file.type.startsWith('image/')) { photoStatus.textContent = '❌ Only image files allowed'; return; }
+            if (file.size > 5 * 1024 * 1024) { photoStatus.textContent = '❌ File too large (max 5 MB)'; return; }
+
+            // Show local preview instantly
+            photoPreview.src = URL.createObjectURL(file);
+            photoPreview.style.display = 'block';
+            photoPlaceholder.style.display = 'none';
+            photoStatus.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Uploading…';
+            photoStatus.style.color = 'var(--text-muted)';
+
+            try {
+                const formData = new FormData();
+                formData.append('photo', file);
+
+                const res = await fetch('/api/upload/profile', {
+                    method: 'POST',
+                    body: formData
+                });
+
+                if (!res.ok) {
+                    const err = await res.json().catch(() => ({}));
+                    throw new Error(err.message || `Upload failed (${res.status})`);
+                }
+
+                const result = await res.json();
+                document.getElementById('photoUrl').value = result.url;
+                photoStatus.textContent = '✅ Photo uploaded!';
+                photoStatus.style.color = 'var(--green)';
+
+            } catch (err) {
+                photoStatus.textContent = '❌ Upload failed: ' + err.message;
+                photoStatus.style.color = 'var(--rose)';
+                document.getElementById('photoUrl').value = '';
+            }
+        }
+
+        // ── Register Form ──────────────────────────────────────────────────────
+        document.getElementById('regForm').addEventListener('submit', async e => {
+            e.preventDefault();
+            const btn = document.getElementById('regBtn');
+            const errEl = document.getElementById('regError');
+            errEl.className = 'hidden';
+            btn.classList.add('btn-loading');
+            btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Creating…';
+
+            try {
+                const data = await api.register({
+                    firstName: document.getElementById('firstName').value,
+                    lastName: document.getElementById('lastName').value,
+                    email: document.getElementById('email').value,
+                    mobile: '+91' + document.getElementById('mobile').value,
+                    password: document.getElementById('password').value,
+                    addressLine1: document.getElementById('addressLine1').value,
+                    city: document.getElementById('city').value,
+                    taluka: document.getElementById('taluka').value,
+                    district: document.getElementById('district').value,
+                    state: document.getElementById('state').value,
+                    gender: document.getElementById('gender').value || null,
+                    preferAnonymousDefault: document.getElementById('preferAnonymous').checked,
+                    photoUrl: document.getElementById('photoUrl').value || null
+                });
+                setAuthData(data);
+                toast('Welcome to CivicPulse! 🎉', 'success');
+                setTimeout(() => window.location.href = '/index.html', 800);
+            } catch (err) {
+                errEl.textContent = err.data?.details?.map(d => d.message).join(', ') || err.message;
+                errEl.className = 'alert alert-error';
+                btn.classList.remove('btn-loading');
+                btn.innerHTML = '<i class="fa-solid fa-user-plus"></i> Create Account';
+            }
+        });
+    </script>
+</body>
+
+</html>

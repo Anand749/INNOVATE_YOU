@@ -1,0 +1,894 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>Admin Dashboard — CivicPulse</title>
+    <link rel="stylesheet" href="css/style.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+    <style>
+        .admin-sidebar {
+            position: sticky;
+            top: 64px;
+            height: calc(100vh - 80px);
+            overflow-y: auto;
+            padding: 20px 0;
+        }
+
+        .admin-nav-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 10px 16px;
+            border-radius: var(--radius);
+            font-size: .9rem;
+            color: var(--text-secondary);
+            cursor: pointer;
+            transition: all .2s;
+            margin-bottom: 4px;
+        }
+
+        .admin-nav-item:hover,
+        .admin-nav-item.active {
+            background: var(--bg-card);
+            color: var(--text-primary);
+        }
+
+        .admin-nav-item.active {
+            border-left: 3px solid var(--indigo);
+        }
+
+        #adminMap {
+            height: 360px;
+            border-radius: var(--radius-lg);
+            border: 1px solid var(--border);
+        }
+
+        .priority-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            flex-shrink: 0;
+        }
+
+        .dot-low {
+            background: var(--text-muted);
+        }
+
+        .dot-medium {
+            background: var(--sky);
+        }
+
+        .dot-high {
+            background: var(--amber);
+        }
+
+        .dot-critical {
+            background: var(--rose);
+            animation: pulse 1.5s infinite;
+        }
+
+        /* Management modals */
+        .modal-overlay {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(0, 0, 0, .7);
+            backdrop-filter: blur(4px);
+            z-index: 1000;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .modal-overlay.open {
+            display: flex;
+        }
+
+        .modal-box {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: var(--radius-xl);
+            padding: 28px;
+            width: 100%;
+            max-width: 520px;
+            max-height: 90vh;
+            overflow-y: auto;
+        }
+
+        .photo-up-box {
+            border: 2px dashed var(--border);
+            border-radius: var(--radius);
+            padding: 16px;
+            text-align: center;
+            cursor: pointer;
+            transition: border-color .2s;
+        }
+
+        .photo-up-box:hover {
+            border-color: var(--indigo-light);
+        }
+
+        .photo-up-thumb {
+            width: 60px;
+            height: 60px;
+            border-radius: 50%;
+            object-fit: cover;
+            display: none;
+            margin: 0 auto 8px;
+            border: 2px solid var(--indigo-light);
+        }
+
+        .team-card {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            padding: 14px 16px;
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            margin-bottom: 10px;
+        }
+
+        .team-avatar {
+            width: 44px;
+            height: 44px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, var(--indigo), var(--violet));
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 700;
+            color: #fff;
+            font-size: 1.1rem;
+            flex-shrink: 0;
+            overflow: hidden;
+        }
+
+        .dept-card {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 14px 18px;
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            margin-bottom: 10px;
+        }
+    </style>
+</head>
+
+<body>
+    <nav class="navbar">
+        <div class="navbar-inner">
+            <a href="/admin-dashboard.html" class="navbar-brand">
+                <div class="logo-icon">🛡️</div>
+                Civic<span class="brand-accent">Pulse</span>
+                <span class="badge badge-critical" style="font-size:.7rem;margin-left:4px">ADMIN</span>
+            </a>
+            <div class="navbar-links">
+                <span id="adminNameDisplay" style="color:var(--text-muted);font-size:.88rem"></span>
+                <a href="/index.html" class="btn btn-ghost btn-sm">Citizen View</a>
+                <button class="btn btn-outline btn-sm" onclick="adminLogout()">Sign Out</button>
+            </div>
+        </div>
+    </nav>
+
+    <div class="container" style="max-width:1300px;padding:24px 20px">
+        <div style="display:grid;grid-template-columns:220px 1fr;gap:24px">
+
+            <!-- Sidebar -->
+            <div class="admin-sidebar">
+                <div class="card mb-16" style="text-align:center;padding:16px">
+                    <div id="sidebarAvatar"
+                        style="width:48px;height:48px;border-radius:50%;background:linear-gradient(135deg,var(--rose),#9f1239);display:flex;align-items:center;justify-content:center;font-size:1.2rem;font-weight:800;color:#fff;margin:0 auto 10px;overflow:hidden">
+                        ?</div>
+                    <div style="font-weight:700;font-size:.88rem" id="adminFullName">Admin</div>
+                    <div style="font-size:.75rem;color:var(--text-muted)" id="adminDept">—</div>
+                    <div style="font-size:.75rem;color:var(--violet);margin-top:4px" id="adminRole">—</div>
+                </div>
+
+                <div onclick="switchSection('overview')" class="admin-nav-item active" id="nav-overview">
+                    <i class="fa-solid fa-chart-pie"></i> Overview
+                </div>
+                <div onclick="switchSection('complaints')" class="admin-nav-item" id="nav-complaints">
+                    <i class="fa-solid fa-list"></i> All Complaints
+                </div>
+                <!-- Officer: assigned to me -->
+                <div onclick="switchSection('assigned')" class="admin-nav-item officer-only" id="nav-assigned"
+                    style="display:none">
+                    <i class="fa-solid fa-user-check" style="color:var(--violet)"></i> Assigned to Me
+                    <span id="assignedBadge"
+                        style="margin-left:auto;background:var(--violet);color:#fff;border-radius:100px;padding:1px 7px;font-size:.7rem;font-weight:700;display:none"></span>
+                </div>
+                <div onclick="switchSection('map')" class="admin-nav-item" id="nav-map">
+                    <i class="fa-solid fa-map"></i> Map View
+                </div>
+                <!-- Super-admin only sections -->
+                <div onclick="switchSection('departments')" class="admin-nav-item super-only" id="nav-departments"
+                    style="display:none">
+                    <i class="fa-solid fa-building-columns"></i> Departments
+                </div>
+                <div onclick="switchSection('team')" class="admin-nav-item" id="nav-team">
+                    <i class="fa-solid fa-users"></i> Team
+                </div>
+
+                <div class="divider"></div>
+                <div style="padding:0 8px">
+                    <div style="font-size:.75rem;color:var(--text-muted);margin-bottom:8px;font-weight:600">FILTERS
+                    </div>
+                    <div class="form-group mb-8">
+                        <select class="form-control" id="filterStatus" onchange="reloadComplaints()"
+                            style="font-size:.82rem">
+                            <option value="">All Status</option>
+                            <option value="open">Open</option>
+                            <option value="confirmed">Confirmed</option>
+                            <option value="in_progress">In Progress</option>
+                            <option value="fixed_by_admin">Fixed</option>
+                            <option value="validated_by_citizen">Validated</option>
+                        </select>
+                    </div>
+                    <div class="form-group mb-8">
+                        <select class="form-control" id="filterPriority" onchange="reloadComplaints()"
+                            style="font-size:.82rem">
+                            <option value="">All Priority</option>
+                            <option value="critical">Critical</option>
+                            <option value="high">High</option>
+                            <option value="medium">Medium</option>
+                            <option value="low">Low</option>
+                        </select>
+                    </div>
+                    <div class="form-group mb-0">
+                        <select class="form-control" id="filterSort" onchange="reloadComplaints()"
+                            style="font-size:.82rem">
+                            <option value="date">Newest First</option>
+                            <option value="upvotes">Most Upvoted</option>
+                            <option value="priority">By Priority</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Main -->
+            <div>
+                <!-- Overview -->
+                <div id="section-overview">
+                    <h2 class="mb-24">Dashboard Overview</h2>
+                    <div class="stats-grid mb-24">
+                        <div class="stat-card">
+                            <div class="stat-value text-info" id="stTotal">—</div>
+                            <div class="stat-label">Total</div>
+                        </div>
+                        <div class="stat-card">
+                            <div class="stat-value" style="color:var(--sky)" id="stOpen">—</div>
+                            <div class="stat-label">Open</div>
+                        </div>
+                        <div class="stat-card">
+                            <div class="stat-value" style="color:var(--amber)" id="stProgress">—</div>
+                            <div class="stat-label">In Progress</div>
+                        </div>
+                        <div class="stat-card">
+                            <div class="stat-value text-success" id="stFixed">—</div>
+                            <div class="stat-label">Fixed / Validated</div>
+                        </div>
+                        <div class="stat-card">
+                            <div class="stat-value" style="color:var(--rose)" id="stCritical">—</div>
+                            <div class="stat-label">Critical Priority</div>
+                        </div>
+                    </div>
+                    <h3 class="mb-16">Recent Complaints (Latest 5)</h3>
+                    <div id="recentList"></div>
+                </div>
+
+                <!-- Complaints Table -->
+                <div id="section-complaints" class="hidden">
+                    <div class="section-title mb-16">
+                        <h2>All Complaints <span id="totalBadge"
+                                style="font-size:.85rem;color:var(--text-muted);font-weight:400"></span></h2>
+                    </div>
+                    <div class="table-wrapper">
+                        <table class="data-table">
+                            <thead>
+                                <tr>
+                                    <th>Priority</th>
+                                    <th>Title</th>
+                                    <th>Reporter</th>
+                                    <th>Status</th>
+                                    <th>Upvotes</th>
+                                    <th>Date</th>
+                                    <th></th>
+                                </tr>
+                            </thead>
+                            <tbody id="complaintsTableBody"></tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- Assigned to Me -->
+                <div id="section-assigned" class="hidden">
+                    <div class="section-title mb-16">
+                        <h2>Assigned to Me <span id="assignedTotal"
+                                style="font-size:.85rem;color:var(--text-muted);font-weight:400"></span></h2>
+                    </div>
+                    <div id="assignedEmptyState" class="hidden">
+                        <div class="empty-state">
+                            <div class="empty-icon">📋</div>
+                            <p>No complaints are assigned to you yet.</p>
+                        </div>
+                    </div>
+                    <div class="table-wrapper">
+                        <table class="data-table" id="assignedTableWrap">
+                            <thead>
+                                <tr>
+                                    <th>Priority</th>
+                                    <th>Title</th>
+                                    <th>Status</th>
+                                    <th>Reported</th>
+                                    <th></th>
+                                </tr>
+                            </thead>
+                            <tbody id="assignedTableBody"></tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- Map -->
+                <div id="section-map" class="hidden">
+                    <h2 class="mb-16">Complaints Map</h2>
+                    <div id="adminMap"></div>
+                    <p style="font-size:.8rem;color:var(--text-muted);margin-top:8px"><i
+                            class="fa-solid fa-circle-info"></i> Click a marker to open complaint details.</p>
+                </div>
+
+                <!-- Departments (super-admin only) -->
+                <div id="section-departments" class="hidden">
+                    <div class="section-title mb-16">
+                        <h2>Departments</h2>
+                        <button class="btn btn-primary btn-sm" onclick="openModal('deptModal')">
+                            <i class="fa-solid fa-plus"></i> New Department
+                        </button>
+                    </div>
+                    <div id="deptList">
+                        <div class="empty-state">
+                            <div class="empty-icon">🏢</div>
+                            <p>No departments yet. Create one!</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Team (Dept Admin: add officers | Super-Admin: add admins) -->
+                <div id="section-team" class="hidden">
+                    <div class="section-title mb-16">
+                        <h2>Team<span id="teamDeptLabel"
+                                style="font-size:.85rem;color:var(--text-muted);margin-left:8px;font-weight:400"></span>
+                        </h2>
+                        <button class="btn btn-primary btn-sm" id="addMemberBtn" onclick="openAddMember()">
+                            <i class="fa-solid fa-user-plus"></i> <span id="addMemberLabel">Add Member</span>
+                        </button>
+                    </div>
+                    <div id="teamList">
+                        <div style="color:var(--text-muted);padding:16px 0">Loading team…</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal: Create Department -->
+    <div class="modal-overlay" id="deptModal">
+        <div class="modal-box">
+            <div class="section-title mb-16">
+                <h3>New Department</h3>
+                <button class="btn btn-ghost btn-sm" onclick="closeModal('deptModal')"><i
+                        class="fa-solid fa-xmark"></i></button>
+            </div>
+            <div class="form-group">
+                <label class="form-label">Department Name *</label>
+                <input class="form-control" id="deptName" placeholder="e.g. Public Works">
+            </div>
+            <div class="form-group">
+                <label class="form-label">Code * (short, uppercase)</label>
+                <input class="form-control" id="deptCode" placeholder="e.g. PWD" style="text-transform:uppercase">
+            </div>
+            <div class="form-group">
+                <label class="form-label">Description</label>
+                <input class="form-control" id="deptDesc" placeholder="What does this department handle?">
+            </div>
+            <div class="form-group mb-0">
+                <label class="form-label">Icon (Font Awesome class)</label>
+                <input class="form-control" id="deptIcon" placeholder="fa-road  or  fa-droplet  etc.">
+            </div>
+            <div id="deptError" class="hidden mt-8"></div>
+            <div style="display:flex;gap:12px;margin-top:20px">
+                <button class="btn btn-outline flex-1" onclick="closeModal('deptModal')">Cancel</button>
+                <button class="btn btn-primary flex-1" id="deptSubmitBtn" onclick="submitDept()">
+                    <i class="fa-solid fa-plus"></i> Create
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal: Create Admin / Officer -->
+    <div class="modal-overlay" id="memberModal">
+        <div class="modal-box">
+            <div class="section-title mb-16">
+                <h3 id="memberModalTitle">Add Team Member</h3>
+                <button class="btn btn-ghost btn-sm" onclick="closeModal('memberModal')"><i
+                        class="fa-solid fa-xmark"></i></button>
+            </div>
+
+            <!-- Photo upload -->
+            <div class="form-group">
+                <label class="form-label">Profile Photo (optional)</label>
+                <div class="photo-up-box" onclick="document.getElementById('memberPhotoInput').click()">
+                    <img id="memberPhotoPreview" class="photo-up-thumb" alt="">
+                    <div id="memberPhotoPrompt"><i class="fa-solid fa-user-circle"
+                            style="font-size:2rem;color:var(--text-muted)"></i><br><span
+                            style="font-size:.8rem;color:var(--text-muted)">Click to upload photo</span></div>
+                    <div id="memberPhotoStatus" style="font-size:.78rem;margin-top:4px"></div>
+                    <input type="file" id="memberPhotoInput" accept="image/*" style="display:none">
+                </div>
+                <input type="hidden" id="memberPhotoUrl">
+            </div>
+
+            <div class="grid-2" style="gap:12px">
+                <div class="form-group mb-8">
+                    <label class="form-label">First Name *</label>
+                    <input class="form-control" id="memberFirst" placeholder="Priya">
+                </div>
+                <div class="form-group mb-8">
+                    <label class="form-label">Last Name *</label>
+                    <input class="form-control" id="memberLast" placeholder="Sharma">
+                </div>
+            </div>
+            <div class="form-group">
+                <label class="form-label">Email *</label>
+                <input class="form-control" id="memberEmail" type="email" placeholder="priya@example.com">
+            </div>
+            <div class="form-group">
+                <label class="form-label">Password *</label>
+                <input class="form-control" id="memberPass" type="password" placeholder="Min 6 characters">
+            </div>
+            <div class="form-group">
+                <label class="form-label">Mobile</label>
+                <div style="display:flex;align-items:center;gap:0">
+                    <span
+                        style="display:inline-flex;align-items:center;padding:0 12px;height:44px;background:var(--bg-tertiary);border:1px solid var(--border);border-right:none;border-radius:var(--radius) 0 0 var(--radius);color:var(--text-secondary);font-weight:600;font-size:.93rem;white-space:nowrap;user-select:none">🇮🇳
+                        +91</span>
+                    <input class="form-control" id="memberMobile" type="tel" placeholder="9876543210" maxlength="10"
+                        pattern="[0-9]{10}" inputmode="numeric"
+                        style="border-radius:0 var(--radius) var(--radius) 0;flex:1">
+                </div>
+                <div style="font-size:.75rem;color:var(--text-muted);margin-top:4px"><i
+                        class="fa-solid fa-circle-info"></i> 10-digit Indian mobile number</div>
+            </div>
+            <div class="form-group">
+                <label class="form-label">Designation</label>
+                <input class="form-control" id="memberDesig" placeholder="Field Officer / Dept Head…">
+            </div>
+            <!-- Department (super-admin creating admin) -->
+            <div class="form-group" id="memberDeptRow" style="display:none">
+                <label class="form-label">Department *</label>
+                <select class="form-control" id="memberDeptId">
+                    <option value="">Select…</option>
+                </select>
+            </div>
+            <div id="memberError" class="hidden mt-8"></div>
+            <div style="display:flex;gap:12px;margin-top:20px">
+                <button class="btn btn-outline flex-1" onclick="closeModal('memberModal')">Cancel</button>
+                <button class="btn btn-primary flex-1" id="memberSubmitBtn" onclick="submitMember()">
+                    <i class="fa-solid fa-user-plus"></i> Add
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script src="js/api.js"></script>
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script>
+        requireAdminAuth();
+
+        // ── Mobile: numeric only, 10 digits ────────────────────────────────────
+        document.getElementById('memberMobile').addEventListener('input', function () {
+            this.value = this.value.replace(/[^0-9]/g, '').slice(0, 10);
+        });
+
+        const user = getUser();
+        const isSuperAdmin = user?.role === 'super-admin';
+
+        // ── sidebar setup ──────────────────────────────────────────────────────
+        if (user) {
+            const ini = ((user.firstName?.[0] || '') + (user.lastName?.[0] || '')).toUpperCase();
+            const wrap = document.getElementById('sidebarAvatar');
+            if (user.photoUrl) {
+                wrap.innerHTML = `<img src="${user.photoUrl}" style="width:100%;height:100%;object-fit:cover;border-radius:50%" alt="">`;
+            } else {
+                wrap.textContent = ini || '?';
+            }
+            document.getElementById('adminFullName').textContent = `${user.firstName} ${user.lastName}`;
+            document.getElementById('adminNameDisplay').textContent = `${user.firstName} ${user.lastName}`;
+            document.getElementById('adminRole').textContent = isSuperAdmin ? 'Super Admin' : (user._adminRole || 'Admin');
+        }
+
+        if (isSuperAdmin) {
+            document.querySelectorAll('.super-only').forEach(el => el.style.display = '');
+        } else {
+            // Officers and dept-admins see the "Assigned to Me" sidebar item
+            document.querySelectorAll('.officer-only').forEach(el => el.style.display = '');
+        }
+
+        let allComplaints = [], tableMap = null;
+
+        // ── Section switching ──────────────────────────────────────────────────
+        const SECTIONS = ['overview', 'complaints', 'assigned', 'map', 'departments', 'team'];
+        function switchSection(id) {
+            SECTIONS.forEach(s => {
+                const sec = document.getElementById(`section-${s}`);
+                const nav = document.getElementById(`nav-${s}`);
+                if (sec) sec.className = s === id ? '' : 'hidden';
+                if (nav) nav.className = s === id ? 'admin-nav-item active' : 'admin-nav-item';
+                // restore officer-only display
+                if (nav && nav.classList.contains('officer-only') && s !== id) nav.style.display = '';
+            });
+            if (id === 'map') initMap();
+            if (id === 'team') loadTeam();
+            if (id === 'departments') loadDepts();
+            if (id === 'assigned') loadAssigned();
+        }
+
+        // ── Dashboard data ─────────────────────────────────────────────────────
+        async function loadDashboard() {
+            try {
+                const { complaints, total } = await api.adminComplaints({ limit: 100 });
+                allComplaints = complaints;
+                document.getElementById('stTotal').textContent = total;
+                document.getElementById('stOpen').textContent = complaints.filter(c => c.status === 'open').length;
+                document.getElementById('stProgress').textContent = complaints.filter(c => c.status === 'in_progress').length;
+                document.getElementById('stFixed').textContent = complaints.filter(c => ['fixed_by_admin', 'validated_by_citizen'].includes(c.status)).length;
+                document.getElementById('stCritical').textContent = complaints.filter(c => c.priority === 'critical').length;
+                if (complaints[0]?.departmentId?.name) document.getElementById('adminDept').textContent = complaints[0].departmentId.name;
+                renderRecent(complaints.slice(0, 5));
+                renderTable(complaints);
+
+                // For officers: show assigned badge count
+                if (!isSuperAdmin && user?.role !== 'admin') {
+                    try {
+                        const a = await api.assignedComplaints({ limit: 100 });
+                        const cnt = a.total || 0;
+                        const badge = document.getElementById('assignedBadge');
+                        if (cnt > 0) { badge.textContent = cnt; badge.style.display = 'inline'; }
+                    } catch { /* silently ignore */ }
+                }
+            } catch (e) {
+                if (e.status === 403) { window.location.href = '/admin-login.html'; return; }
+                toast(e.message, 'error');
+            }
+        }
+
+        // ── Assigned to Me ─────────────────────────────────────────────────────
+        async function loadAssigned() {
+            const tbody = document.getElementById('assignedTableBody');
+            const emptyState = document.getElementById('assignedEmptyState');
+            const tableWrap = document.getElementById('assignedTableWrap');
+            tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;padding:20px;color:var(--text-muted)"><i class="fa-solid fa-spinner fa-spin"></i> Loading…</td></tr>';
+            emptyState.classList.add('hidden');
+            tableWrap.style.display = '';
+
+            try {
+                const { complaints, total } = await api.assignedComplaints({ limit: 100 });
+                document.getElementById('assignedTotal').textContent = total ? `(${total} complaint${total !== 1 ? 's' : ''})` : '';
+
+                // Update the sidebar badge
+                const badge = document.getElementById('assignedBadge');
+                if (total > 0) { badge.textContent = total; badge.style.display = 'inline'; }
+
+                if (!complaints || complaints.length === 0) {
+                    tbody.innerHTML = '';
+                    tableWrap.style.display = 'none';
+                    emptyState.classList.remove('hidden');
+                    return;
+                }
+
+                tbody.innerHTML = '';
+                complaints.forEach(c => {
+                    const tr = document.createElement('tr');
+                    const colors = { critical: 'var(--rose)', high: 'var(--amber)', medium: 'var(--sky)', low: 'var(--text-muted)' };
+                    tr.innerHTML = `
+                        <td><div style="display:flex;align-items:center;gap:6px">
+                            <div style="width:8px;height:8px;border-radius:50%;background:${colors[c.priority] || 'var(--indigo)'}"></div>
+                            ${priorityBadge(c.priority)}
+                        </div></td>
+                        <td style="max-width:240px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600">${c.title}</td>
+                        <td>${statusBadge(c.status)}</td>
+                        <td style="font-size:.82rem;color:var(--text-muted)">${new Date(c.createdAt).toLocaleDateString('en-IN')}</td>
+                        <td><a href="/admin-complaint.html?id=${c._id}" class="btn btn-ghost btn-sm">Manage →</a></td>`;
+                    tbody.appendChild(tr);
+                });
+            } catch (e) {
+                tbody.innerHTML = `<tr><td colspan="5" style="text-align:center;padding:16px;color:var(--rose)">${e.message}</td></tr>`;
+            }
+        }
+
+        function renderRecent(items) {
+            const list = document.getElementById('recentList');
+            list.innerHTML = '';
+            items.forEach(c => {
+                const el = document.createElement('a');
+                el.href = `/admin-complaint.html?id=${c._id}`;
+                el.className = 'complaint-card';
+                el.style.cssText = 'display:block;margin-bottom:12px';
+                const reporter = c.reporterName || 'Unknown';
+                const rPhoto = c.reporterInfo?.photoUrl;
+                const rInitial = reporter[0]?.toUpperCase() || '?';
+                el.innerHTML = `
+                    <div class="complaint-card-meta">
+                        <div class="priority-dot dot-${c.priority}"></div>
+                        ${statusBadge(c.status)} ${priorityBadge(c.priority)}
+                        <span style="margin-left:auto;display:flex;align-items:center;gap:6px;font-size:.78rem;color:var(--text-muted)">
+                            <span style="width:22px;height:22px;border-radius:50%;background:linear-gradient(135deg,var(--indigo),var(--violet));display:inline-flex;align-items:center;justify-content:center;font-size:.7rem;font-weight:700;color:#fff;overflow:hidden">
+                                ${rPhoto ? `<img src="${rPhoto}" style="width:100%;height:100%;object-fit:cover">` : rInitial}
+                            </span>
+                            ${reporter}
+                        </span>
+                    </div>
+                    <div class="complaint-card-title">${c.title}</div>
+                    <div class="complaint-card-footer">
+                        <span><i class="fa-solid fa-heart" style="color:var(--rose)"></i> ${c.upvotes}</span>
+                        <span><i class="fa-solid fa-users" style="color:var(--violet)"></i> ${c.reporters?.length || 1}</span>
+                        <span style="margin-left:auto"><i class="fa-regular fa-clock"></i> ${relativeTime(c.createdAt)}</span>
+                    </div>`;
+                list.appendChild(el);
+            });
+        }
+
+        function renderTable(items) {
+            document.getElementById('totalBadge').textContent = `(${items.length} complaints)`;
+            const tbody = document.getElementById('complaintsTableBody');
+            tbody.innerHTML = '';
+            items.forEach(c => {
+                const reporter = c.reporterName || 'Unknown';
+                const rPhoto = c.reporterInfo?.photoUrl;
+                const rInitial = reporter[0]?.toUpperCase() || '?';
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td><div class="d-flex align-center gap-8"><div class="priority-dot dot-${c.priority}"></div>${priorityBadge(c.priority)}</div></td>
+                    <td style="max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600">${c.title}</td>
+                    <td style="white-space:nowrap">
+                        <span style="display:inline-flex;align-items:center;gap:6px">
+                            <span style="width:22px;height:22px;border-radius:50%;background:linear-gradient(135deg,var(--indigo),var(--violet));display:inline-flex;align-items:center;justify-content:center;font-size:.65rem;font-weight:700;color:#fff;overflow:hidden;flex-shrink:0">
+                                ${rPhoto ? `<img src="${rPhoto}" style="width:100%;height:100%;object-fit:cover">` : rInitial}
+                            </span>
+                            <span style="font-size:.8rem">${reporter}</span>
+                        </span>
+                    </td>
+                    <td>${statusBadge(c.status)}</td>
+                    <td>${c.upvotes}</td>
+                    <td style="font-size:.82rem;color:var(--text-muted)">${relativeTime(c.createdAt)}</td>
+                    <td><a href="/admin-complaint.html?id=${c._id}" class="btn btn-ghost btn-sm">View →</a></td>`;
+                tbody.appendChild(tr);
+            });
+        }
+
+        async function reloadComplaints() {
+            const q = {
+                status: document.getElementById('filterStatus').value,
+                priority: document.getElementById('filterPriority').value,
+                sort: document.getElementById('filterSort').value,
+                limit: 100
+            };
+            try {
+                const { complaints } = await api.adminComplaints(q);
+                allComplaints = complaints;
+                renderTable(complaints);
+            } catch (e) { toast(e.message, 'error'); }
+        }
+
+        // ── Map ────────────────────────────────────────────────────────────────
+        function initMap() {
+            if (tableMap) { tableMap.invalidateSize(); addAllMarkers(); return; }
+            tableMap = L.map('adminMap').setView([18.5204, 73.8567], 12);
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '©OpenStreetMap' }).addTo(tableMap);
+            addAllMarkers();
+        }
+        function addAllMarkers() {
+            allComplaints.forEach(c => {
+                if (!c.location?.coordinates) return;
+                const [lon, lat] = c.location.coordinates;
+                const colors = { critical: '#f43f5e', high: '#f59e0b', medium: '#38bdf8', low: '#475569' };
+                L.circleMarker([lat, lon], { radius: 8, fillColor: colors[c.priority] || '#6366f1', color: '#fff', weight: 2, fillOpacity: .9 })
+                    .addTo(tableMap)
+                    .bindPopup(`<strong>${c.title}</strong><br>${statusBadge(c.status)}<br><a href="/admin-complaint.html?id=${c._id}">Manage →</a>`);
+            });
+        }
+
+        // ── Departments ────────────────────────────────────────────────────────
+        let depts = [];
+        async function loadDepts() {
+            try {
+                const { departments } = await api.getDepartments();
+                depts = departments;
+                const list = document.getElementById('deptList');
+                if (!departments.length) {
+                    list.innerHTML = '<div class="empty-state"><div class="empty-icon">🏢</div><p>No departments yet. Create one to get started!</p></div>';
+                    return;
+                }
+                list.innerHTML = departments.map(d => `
+                    <div class="dept-card">
+                        <div>
+                            <div style="font-weight:700"><i class="fa-solid ${d.iconClass || 'fa-building'}" style="color:var(--indigo);margin-right:8px"></i>${d.name}</div>
+                            <div style="font-size:.78rem;color:var(--text-muted);margin-top:2px">${d.code}${d.description ? ' · ' + d.description : ''}</div>
+                        </div>
+                        <span class="badge" style="background:rgba(99,102,241,.15);color:var(--indigo)">${d.code}</span>
+                    </div>`).join('');
+            } catch (e) { toast(e.message, 'error'); }
+        }
+
+        function openModal(id) { document.getElementById(id).classList.add('open'); }
+        function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+
+        async function submitDept() {
+            const btn = document.getElementById('deptSubmitBtn');
+            const errEl = document.getElementById('deptError');
+            errEl.className = 'hidden';
+            const name = document.getElementById('deptName').value.trim();
+            const code = document.getElementById('deptCode').value.trim().toUpperCase();
+            if (!name || !code) { errEl.textContent = 'Name and Code are required'; errEl.className = 'alert alert-error mt-8'; return; }
+            btn.disabled = true; btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i>';
+            try {
+                await api.createDepartment({ name, code, description: document.getElementById('deptDesc').value, iconClass: document.getElementById('deptIcon').value || 'fa-building' });
+                toast('Department created! ✅', 'success');
+                closeModal('deptModal');
+                ['deptName', 'deptCode', 'deptDesc', 'deptIcon'].forEach(id => document.getElementById(id).value = '');
+                loadDepts();
+            } catch (e) {
+                errEl.textContent = e.message; errEl.className = 'alert alert-error mt-8';
+            } finally {
+                btn.disabled = false; btn.innerHTML = '<i class="fa-solid fa-plus"></i> Create';
+            }
+        }
+
+        // ── Team ───────────────────────────────────────────────────────────────
+        async function loadTeam() {
+            try {
+                const { admins } = await api.getAdmins();
+                const list = document.getElementById('teamList');
+                if (!admins.length) {
+                    list.innerHTML = '<div class="empty-state"><div class="empty-icon">👥</div><p>No team members yet. Add one to get started!</p></div>';
+                    return;
+                }
+                list.innerHTML = admins.map(a => {
+                    const u = a.userId || {};
+                    const name = `${u.firstName || ''} ${u.lastName || ''}`.trim() || a.email || '—';
+                    const initial = name[0]?.toUpperCase() || '?';
+                    const photoUrl = a.profilePhotoUrl || u.photoUrl;
+                    const deptName = a.departmentId?.name || '—';
+                    return `<div class="team-card">
+                        <div class="team-avatar">
+                            ${photoUrl ? `<img src="${photoUrl}" style="width:100%;height:100%;object-fit:cover" alt="">` : initial}
+                        </div>
+                        <div style="flex:1">
+                            <div style="font-weight:700">${name}</div>
+                            <div style="font-size:.78rem;color:var(--text-muted)">${u.email || ''}</div>
+                            <div style="display:flex;gap:6px;margin-top:4px">
+                                <span class="badge" style="background:rgba(99,102,241,.15);color:var(--indigo)">${a.role}</span>
+                                <span class="badge" style="font-size:.7rem">${deptName}</span>
+                                ${a.designation ? `<span class="badge" style="font-size:.7rem;opacity:.7">${a.designation}</span>` : ''}
+                            </div>
+                        </div>
+                    </div>`;
+                }).join('');
+                document.getElementById('teamDeptLabel').textContent = isSuperAdmin ? '— All Departments' : '';
+            } catch (e) { toast(e.message, 'error'); }
+        }
+
+        let memberMode = 'officer'; // 'admin' or 'officer'
+        function openAddMember() {
+            memberMode = isSuperAdmin ? 'admin' : 'officer';
+            document.getElementById('memberModalTitle').textContent = isSuperAdmin ? 'Add Department Admin' : 'Add Officer';
+            document.getElementById('addMemberLabel').textContent = isSuperAdmin ? 'Add Admin' : 'Add Officer';
+
+            // Show dept selector for super-admin
+            const row = document.getElementById('memberDeptRow');
+            row.style.display = isSuperAdmin ? '' : 'none';
+            if (isSuperAdmin && depts.length) {
+                const sel = document.getElementById('memberDeptId');
+                sel.innerHTML = '<option value="">Select department…</option>' +
+                    depts.map(d => `<option value="${d._id}">${d.name}</option>`).join('');
+            }
+
+            // Reset form
+            ['memberFirst', 'memberLast', 'memberEmail', 'memberPass', 'memberMobile', 'memberDesig'].forEach(id => document.getElementById(id).value = '');
+            document.getElementById('memberPhotoUrl').value = '';
+            document.getElementById('memberPhotoPreview').style.display = 'none';
+            document.getElementById('memberPhotoPrompt').style.display = '';
+            document.getElementById('memberPhotoStatus').textContent = '';
+            document.getElementById('memberError').className = 'hidden';
+
+            openModal('memberModal');
+        }
+
+        // Photo upload for member modal
+        document.getElementById('memberPhotoInput').addEventListener('change', async e => {
+            const file = e.target.files[0];
+            if (!file) return;
+            document.getElementById('memberPhotoStatus').innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Uploading…';
+            try {
+                const fd = new FormData();
+                fd.append('photo', file);
+                const r = await fetch('/api/upload/profile', { method: 'POST', body: fd });
+                const j = await r.json();
+                if (!r.ok) throw new Error(j.message || 'Upload failed');
+                document.getElementById('memberPhotoUrl').value = j.url;
+                const img = document.getElementById('memberPhotoPreview');
+                img.src = j.url; img.style.display = 'block';
+                document.getElementById('memberPhotoPrompt').style.display = 'none';
+                document.getElementById('memberPhotoStatus').textContent = '✅ Uploaded';
+            } catch (err) {
+                document.getElementById('memberPhotoStatus').textContent = '❌ ' + err.message;
+            }
+        });
+
+        async function submitMember() {
+            const btn = document.getElementById('memberSubmitBtn');
+            const errEl = document.getElementById('memberError');
+            errEl.className = 'hidden';
+
+            const firstName = document.getElementById('memberFirst').value.trim();
+            const lastName = document.getElementById('memberLast').value.trim();
+            const email = document.getElementById('memberEmail').value.trim();
+            const password = document.getElementById('memberPass').value;
+            if (!firstName || !email || !password) {
+                errEl.textContent = 'First name, email and password are required';
+                errEl.className = 'alert alert-error mt-8'; return;
+            }
+
+            const deptId = isSuperAdmin ? document.getElementById('memberDeptId').value : null;
+            if (isSuperAdmin && !deptId) {
+                errEl.textContent = 'Please select a department';
+                errEl.className = 'alert alert-error mt-8'; return;
+            }
+
+            btn.disabled = true; btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i>';
+            try {
+                const payload = {
+                    firstName, lastName, email, password,
+                    mobile: document.getElementById('memberMobile').value
+                        ? '+91' + document.getElementById('memberMobile').value : '',
+                    designation: document.getElementById('memberDesig').value,
+                    photoUrl: document.getElementById('memberPhotoUrl').value || null
+                };
+                if (deptId) payload.departmentId = deptId;
+
+                if (isSuperAdmin) {
+                    await api.createAdmin(payload);
+                    toast('Department Admin created! ✅', 'success');
+                } else {
+                    await api.createOfficer(payload);
+                    toast('Officer added! ✅', 'success');
+                }
+
+                closeModal('memberModal');
+                loadTeam();
+            } catch (e) {
+                errEl.textContent = e.message; errEl.className = 'alert alert-error mt-8';
+            } finally {
+                btn.disabled = false; btn.innerHTML = '<i class="fa-solid fa-user-plus"></i> Add';
+            }
+        }
+
+        function adminLogout() { clearAuth(); window.location.href = '/admin-login.html'; }
+
+        // close modal on overlay click
+        document.querySelectorAll('.modal-overlay').forEach(overlay => {
+            overlay.addEventListener('click', e => { if (e.target === overlay) overlay.classList.remove('open'); });
+        });
+
+        // Load departments in background (needed for team modal)
+        api.getDepartments().then(({ departments }) => { depts = departments; }).catch(() => { });
+
+        loadDashboard();
+    </script>
+</body>
+
+</html>

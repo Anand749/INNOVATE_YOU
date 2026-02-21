@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>My Profile — CivicPulse</title>
+    <link rel="stylesheet" href="css/style.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+</head>
+
+<body>
+    <div id="navbarMount"></div>
+
+    <div class="main-content">
+        <div class="container">
+
+            <!-- Profile Header -->
+            <div class="card mb-24"
+                style="background:linear-gradient(135deg,rgba(99,102,241,.15),rgba(139,92,246,.1));border-color:var(--border-accent)">
+                <div style="display:flex;gap:20px;align-items:center;flex-wrap:wrap">
+                    <!-- Instagram-style avatar: photo or gradient initials -->
+                    <div style="width:90px;height:90px;border-radius:50%;flex-shrink:0;background:linear-gradient(135deg,var(--indigo),var(--violet));display:flex;align-items:center;justify-content:center;font-size:2rem;font-weight:800;color:#fff;overflow:hidden;border:3px solid var(--indigo-light);box-shadow:0 0 0 3px rgba(99,102,241,.25)"
+                        id="avatarWrap">
+                        <span id="avatarInitials">?</span>
+                        <img id="avatarImg" style="display:none;width:100%;height:100%;object-fit:cover"
+                            alt="Profile photo">
+                    </div>
+                    <div style="flex:1">
+                        <h2 id="profileName" style="margin-bottom:4px">Loading…</h2>
+                        <p id="profileLocation" style="margin-bottom:8px;font-size:.88rem"></p>
+                        <div style="display:flex;gap:8px;flex-wrap:wrap" id="profileBadges"></div>
+                    </div>
+                    <div style="text-align:center">
+                        <div style="font-size:2.5rem;font-weight:800;color:var(--emerald)" id="profilePoints">0</div>
+                        <div style="font-size:.85rem;color:var(--text-muted)">total points</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Stats -->
+            <div class="stats-grid mb-24">
+                <div class="stat-card">
+                    <div class="stat-value" id="statTotal">—</div>
+                    <div class="stat-label">Reports Filed</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-value text-success" id="statResolved">—</div>
+                    <div class="stat-label">Resolved</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-value" style="color:var(--amber)" id="statOpen">—</div>
+                    <div class="stat-label">Open</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-value" style="color:var(--rose)" id="statUpvotes">—</div>
+                    <div class="stat-label">Upvotes Given</div>
+                </div>
+            </div>
+
+            <!-- Complaints List -->
+            <div class="section-title">
+                <h2>My Reports</h2>
+                <a href="/raise-complaint.html" class="btn btn-primary btn-sm">+ New Report</a>
+            </div>
+
+            <div id="myComplaints" class="complaints-grid"></div>
+            <div id="noComplaints" class="empty-state hidden">
+                <div class="empty-icon">📭</div>
+                <h3>No reports yet</h3>
+                <p>Start reporting issues in your area to earn points!</p>
+                <a href="/raise-complaint.html" class="btn btn-primary mt-16">Report First Issue</a>
+            </div>
+
+            <div class="divider"></div>
+            <div class="text-center">
+                <button class="btn btn-danger btn-sm" onclick="logout()">
+                    <i class="fa-solid fa-right-from-bracket"></i> Sign Out
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script src="js/api.js"></script>
+    <script src="js/navbar.js"></script>
+    <script>
+        requireAuth();
+        document.getElementById('navbarMount').innerHTML = renderNavbar('profile');
+
+        async function load() {
+            const user = getUser();
+            if (!user) return;
+
+            // Avatar: real photo if available, else gradient initials
+            const initials = ((user.firstName?.[0] || '') + (user.lastName?.[0] || '')).toUpperCase() || '?';
+            if (user.photoUrl) {
+                document.getElementById('avatarInitials').style.display = 'none';
+                const img = document.getElementById('avatarImg');
+                img.src = user.photoUrl;
+                img.style.display = 'block';
+            } else {
+                document.getElementById('avatarInitials').textContent = initials;
+            }
+
+            document.getElementById('profileName').textContent = `${user.firstName} ${user.lastName}`;
+            document.getElementById('profileLocation').textContent =
+                [user.city, user.district, user.state].filter(Boolean).join(', ');
+            document.getElementById('profilePoints').textContent = user.points || 0;
+
+            const badges = document.getElementById('profileBadges');
+            if (user.role === 'super-admin') badges.innerHTML += '<span class="badge badge-critical">Super Admin</span>';
+            if (user.preferAnonymousDefault) badges.innerHTML += '<span class="badge" style="background:rgba(139,92,246,.15);color:var(--violet)">Defaults Anonymous</span>';
+
+            // Refresh user data for accurate points + fresh photoUrl
+            try {
+                const fresh = await api.getMe();
+                if (fresh.user) {
+                    setAuthData({ user: fresh.user });
+                    document.getElementById('profilePoints').textContent = fresh.user.points || 0;
+                    // Update photo if freshly fetched
+                    if (fresh.user.photoUrl && !user.photoUrl) {
+                        document.getElementById('avatarInitials').style.display = 'none';
+                        const img = document.getElementById('avatarImg');
+                        img.src = fresh.user.photoUrl;
+                        img.style.display = 'block';
+                    }
+                }
+            } catch (_) { }
+
+            // Complaints
+            try {
+                const { complaints } = await api.myComplaints();
+                const grid = document.getElementById('myComplaints');
+                const resolved = complaints.filter(c => ['validated_by_citizen', 'closed'].includes(c.status)).length;
+                const open = complaints.filter(c => ['open', 'confirmed', 'in_progress'].includes(c.status)).length;
+                document.getElementById('statTotal').textContent = complaints.length;
+                document.getElementById('statResolved').textContent = resolved;
+                document.getElementById('statOpen').textContent = open;
+
+                if (!complaints.length) {
+                    document.getElementById('noComplaints').classList.remove('hidden');
+                    return;
+                }
+                complaints.forEach(c => {
+                    const a = document.createElement('a');
+                    a.href = `/complaint-detail.html?id=${c._id}`;
+                    a.className = 'complaint-card';
+                    a.style.display = 'block';
+                    a.innerHTML = `
+          <div class="complaint-card-meta">
+            ${statusBadge(c.status)} ${priorityBadge(c.priority)}
+            <span class="badge" style="background:rgba(255,255,255,.06);color:var(--text-muted);font-size:.7rem">
+              ${c.departmentId?.name || ''}
+            </span>
+          </div>
+          <div class="complaint-card-title">${c.title}</div>
+          <div class="complaint-card-desc">${c.description}</div>
+          <div class="complaint-card-footer">
+            <span><i class="fa-solid fa-heart" style="color:var(--rose)"></i> ${c.upvotes}</span>
+            <span style="margin-left:auto"><i class="fa-regular fa-clock"></i> ${relativeTime(c.createdAt)}</span>
+          </div>`;
+                    grid.appendChild(a);
+                });
+
+                // Rough upvote count (from all complaints)
+                const totalUpvotes = complaints.reduce((sum, c) => sum + (c.upvotes || 0), 0);
+                document.getElementById('statUpvotes').textContent = totalUpvotes;
+            } catch (e) { toast(e.message, 'error'); }
+        }
+
+        function logout() {
+            clearAuth();
+            toast('Signed out', 'info');
+            setTimeout(() => window.location.href = '/index.html', 600);
+        }
+
+        load();
+    </script>
+</body>
+
+</html>
